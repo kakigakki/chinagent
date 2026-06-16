@@ -1,0 +1,9 @@
+/* TailwindCSS v4 + daisyUI v5：一行 import + 一行 plugin 即可，无需 tailwind.config.js */
+@import "tailwindcss";
+@plugin "daisyui";
+
+html,
+body,
+#app {
+  height: 100%;
+}

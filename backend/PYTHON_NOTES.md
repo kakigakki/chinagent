@@ -1,0 +1,217 @@
+# Python 语法手册（给懂 TS/JS 的你）
+
+这份手册收录本后端代码里出现的、对 TS/JS 背景的人来说**容易陌生的 Python 语法**。
+代码注释里凡是标了 `📘[手册:X]` 的地方，就来这里查对应小节 X。
+
+> 阅读顺序建议：先看 ①导入 → ④生成器 → ⑤with → ②类型注解，这几个是本项目最核心的。
+
+---
+
+## ① 模块与导入（import）
+
+```python
+import os                       # 整个模块导进来，用 os.getenv()
+from openai import OpenAI       # 只导入模块里的某个名字，直接用 OpenAI()
+from .prompts import TUTOR_SYSTEM_PROMPT   # 开头的「.」= 相对导入
+```
+
+- `import os` ≈ JS 的 `import * as os from 'os'`，用时要写 `os.xxx`。
+- `from x import y` ≈ JS 的 `import { y } from 'x'`，直接用 `y`。
+- **相对导入** 开头的 `.`：`.prompts` 表示「当前包（app/）下的 prompts 模块」，对应文件 `app/prompts.py`。`.` = 当前包，`..` = 上一级包。
+- `# noqa: E402`：告诉代码检查工具「这一行我故意违反规则（E402=import 没放在文件最顶部），别报警」。我们故意把某些 import 放在 `load_dotenv()` 之后，所以加它。
+
+### `__init__.py` 是什么？
+一个目录里只要有 `__init__.py`（哪怕是空文件），这个目录就被当成一个「**包**(package)」，可以被 `import`。`app/__init__.py` 存在，所以 `from app.llm import ...` 才成立。JS 里没有完全对应的概念（最接近的是带 `index.js` 的目录）。
+
+---
+
+## ② 类型注解（Type Hints）
+
+```python
+def stream_reply(messages: list[dict]):   # 参数 messages 是「字典的列表」
+    ...
+
+_client: Anthropic | None = None           # 变量类型是「Anthropic 或 None」
+```
+
+- 写法是 `名字: 类型`，和 TS 的 `name: type` 一样。
+- **但 Python 的类型注解默认不强制执行**——运行时不会因为你传错类型而报错（不像 TS 编译期拦截）。它主要给编辑器、`mypy` 等工具和读代码的人看。
+- `list[dict]` ≈ TS 的 `Record<string, any>[]`（字典的数组）。
+- `Anthropic | None` ≈ TS 的 `Anthropic | null`。`None` 是 Python 的 null/undefined。
+- 函数返回类型写在箭头后：`def f() -> str:`（本项目生成器函数省略了返回注解）。
+
+---
+
+## ③ f-string（字符串插值）
+
+```python
+print(f"[provider={PROVIDER} model={MODEL}]")
+yield f"data: {json.dumps(obj)}\n\n"
+```
+
+- 字符串前加 `f`，里面 `{表达式}` 会被求值并插入 ≈ JS 的模板字符串 `` `...${expr}...` ``。
+- 区别：Python 用 `{}`，JS 用 `${}`。
+- 没有 `f` 前缀的普通字符串里，`{}` 就是普通字符，不会插值。
+
+---
+
+## ④ 生成器与 yield（⭐本项目核心）
+
+```python
+def stream_reply(messages):
+    for text in some_stream:
+        yield text          # 不是 return，而是「吐出一个值，然后暂停」
+```
+
+- **生成器函数**：函数体里有 `yield` 的函数。调用它**不会立刻执行**，而是返回一个「生成器对象」；每次外部要下一个值时，函数才从上次 `yield` 的地方继续跑。
+- 这正是「流式」的基础：LLM 吐一段，我们 `yield` 一段，HTTP 立刻发一段，不用等全部生成完。
+- 对比 JS：几乎等于 JS 的 `function*` + `yield`。`for text in gen:` ≈ JS 的 `for (const text of gen)`。
+- **`yield from 子生成器`**：把另一个生成器的所有值「转发」出去，等价于：
+  ```python
+  for x in 子生成器:
+      yield x
+  ```
+  本项目用 `yield from _stream_openai(messages)` 把具体供应商的流原样转发。
+
+---
+
+## ⑤ with 语句（上下文管理器）
+
+```python
+with client.messages.stream(...) as stream:
+    for text in stream.text_stream:
+        yield text
+# 缩进块结束时，stream 会被自动「关闭/清理」
+```
+
+- `with A as b:` 进入时打开资源 `A`、绑定到 `b`，**离开缩进块时自动清理**（哪怕中途出错）。
+- ≈ JS 里手动写的 `try { ... } finally { resource.close() }`，但更简洁、不会忘记关。
+- 常见于：文件、网络连接、流。Anthropic 的 `messages.stream()` 必须用 `with`，因为它需要在结束时关闭连接。
+
+---
+
+## ⑥ 装饰器 Decorator
+
+```python
+@app.post("/chat/stream")
+def chat_stream(req):
+    ...
+```
+
+- `@xxx` 写在函数上方，表示「用 xxx 把下面这个函数包装/注册一下」。
+- 这里 `@app.post("/chat/stream")` = 把 `chat_stream` 注册成「POST /chat/stream 的处理函数」。≈ Express 的 `app.post('/chat/stream', handler)`，只是写法是「贴在函数头上」。
+- 概念上类似 TS 的装饰器 `@Component()`，但 Python 装饰器用得更普遍、更核心。
+
+---
+
+## ⑦ 列表推导式（List Comprehension）
+
+```python
+msgs = [{"role": m.role, "content": m.content} for m in req.messages]
+```
+
+- 一行生成新列表 ≈ JS 的 `req.messages.map(m => ({role: m.role, content: m.content}))`。
+- 读法：`[ 每个元素要变成什么 for 变量 in 可迭代对象 ]`。
+- 可加过滤：`[x for x in xs if 条件]` ≈ JS 的 `.filter(...).map(...)`。
+
+---
+
+## ⑧ 解包 *（Unpacking / 展开）
+
+```python
+full = [{"role": "system", "content": SYS}, *messages]
+```
+
+- `*messages` 把列表 `messages` 的元素「摊开」拼进新列表 ≈ JS 的展开运算符 `[head, ...messages]`。
+- 字典用 `**`：`{**a, **b}` ≈ JS 的 `{...a, ...b}`。
+- 函数调用里 `f(*args)` / `f(**kwargs)` 也是把列表/字典摊成参数。
+
+---
+
+## ⑨ global 与模块级变量、惰性初始化
+
+```python
+_client = None                  # 模块级变量（整个文件共享，像模块单例）
+
+def _get():
+    global _client              # 声明：下面要「赋值」的是外层那个 _client，不是新建局部变量
+    if _client is None:
+        _client = OpenAI()
+    return _client
+```
+
+- Python 函数里**给一个变量赋值**，默认会创建「函数内的局部变量」。要修改函数外（模块级）的变量，必须先 `global 变量名` 声明。
+- 只是**读取**外层变量不需要 `global`；只有**赋值**才需要。
+- `_client = None` + 「第一次用时才 `OpenAI()`」= **惰性初始化(lazy init)**：好处是没填 API Key 时也能 import 本模块、启动服务，错误延后到真正调用时才发生。
+- 变量名前的下划线 `_client`：约定俗成表示「内部/私有，别从外部用」（Python 没有真正的 private，靠约定）。
+
+---
+
+## ⑩ 取默认值：dict.get / os.getenv
+
+```python
+PROVIDER = os.getenv("LLM_PROVIDER", "openai")     # 环境变量没设就用 "openai"
+MODEL = os.getenv("CHINAGENT_MODEL") or _DEFAULTS.get(PROVIDER, "gpt-4o")
+```
+
+- `os.getenv("X", "默认")`：读环境变量 X，没有就返回第二个参数。≈ JS 的 `process.env.X ?? '默认'`。
+- `字典.get(键, 默认)`：取字典的值，键不存在就返回默认（不会像 `字典[键]` 那样报错）。
+- `a or b`：a 为「假值」(None、空串、0...) 时取 b ≈ JS 的 `a || b`。
+
+---
+
+## ⑪ Pydantic 数据模型（BaseModel）
+
+```python
+class ChatRequest(BaseModel):
+    messages: list[Message]      # 这不是「类型注解」那么简单——它声明了一个「字段」
+```
+
+- 继承 `BaseModel` 的类里，`字段名: 类型` 会被 Pydantic 当成「**数据字段**」。
+- FastAPI 会用它**自动**校验请求体 JSON：字段缺失/类型不对 → 自动返回 422 错误。≈ 用 zod 定义 schema 并校验，只是写法是「类 + 注解」。
+- `class 子类(父类):` = 继承 ≈ JS 的 `class Sub extends Base`。
+
+---
+
+## ⑫ if __name__ == "__main__"
+
+```python
+if __name__ == "__main__":
+    main()
+```
+
+- 一个 `.py` 文件被**直接运行**（`python cli.py`）时，它的 `__name__` 等于 `"__main__"`；被**当模块 import** 时则等于模块名。
+- 所以这行的意思是：「只有直接运行本文件时才执行 `main()`，被别人 import 时不自动跑」。JS 里没有内置等价物（Node 里近似 `require.main === module`）。
+
+---
+
+## ⑬ 异常处理 try / except
+
+```python
+try:
+    user = input("你: ")
+except (EOFError, KeyboardInterrupt):   # 同时捕获这两种异常
+    print("再见！")
+```
+
+- `try / except` ≈ JS 的 `try / catch`，但关键字是 `except`。
+- `except (A, B):` 用元组一次捕获多种异常类型。
+- `except SomeError as e:` 把异常对象绑定到 `e`（≈ `catch (e)`，但能限定类型）。
+- `finally:` 同 JS。
+
+---
+
+## ⑭ print 的 end 与 flush
+
+```python
+print(text, end="", flush=True)
+```
+
+- `print` 默认会在结尾加换行符 `\n`。`end=""` 改成「结尾什么都不加」，于是多次 print 会连在同一行——做打字机效果用。
+- `flush=True`：立刻把内容刷到屏幕，不等缓冲区满。流式输出时必须，否则会一卡一卡地成块出现。
+
+---
+
+## 附：Python 用「缩进」表示代码块
+
+Python 没有 `{}`，靠**缩进**（统一 4 个空格）划分代码块。冒号 `:` 后面那段缩进就是块体。缩进不一致会直接报错（`IndentationError`）。这是和 JS 最显眼的区别之一。

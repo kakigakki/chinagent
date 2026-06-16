@@ -1,0 +1,19 @@
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# secrets / env
+.env
+*.env
+!*.env.example
+
+# misc
+.DS_Store
+
+# 本地设计/规划文档（按要求不纳入 Git）
+docs/
