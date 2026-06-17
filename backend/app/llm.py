@@ -39,23 +39,29 @@ MODEL = os.getenv("CHINAGENT_MODEL") or _DEFAULT_MODELS.get(PROVIDER, "gpt-4o")
 
 # 模块级变量：整个文件共享，相当于「模块单例」。先置 None，第一次用时才真正创建客户端。
 # 这样没填 Key 时也能 import 本模块、启动服务（惰性初始化）。📘[手册:⑨]
-_client = None
+#
+# ⚠️ 两家客户端**分开存**（不要共用一个 _client）：
+#   它们的类型不同（OpenAI / Anthropic），调用方式也不同（.chat.completions vs .messages）。
+#   若共用一个变量，类型检查器会推断它「可能是任意一家」，于是在 OpenAI 分支里
+#   访问 .chat 会被警告「Anthropic 没有 .chat」——分开存就各自类型明确、互不干扰。
+_openai_client = None
+_anthropic_client = None
 
 
 # ── OpenAI 流式实现 ───────────────────────────────────────────────
-def _stream_openai(messages: list[dict]):  # 参数是「字典的列表」📘[手册:②]
+def _stream_openai(messages: list[dict], system: str):  # 参数是「字典的列表」📘[手册:②]
     """OpenAI 流式：system 提示放进 messages 数组（role=system）。"""
-    global _client  # 声明：下面要给「模块级」的 _client 赋值，不是新建局部变量 📘[手册:⑨]
+    global _openai_client  # 声明：下面要给「模块级」变量赋值，不是新建局部变量 📘[手册:⑨]
     from openai import OpenAI  # 用到时才 import，避免没装/没配时拖累整个模块
 
-    if _client is None:  # 第一次调用才创建客户端（惰性初始化）
-        _client = OpenAI()  # 自动读取环境变量 OPENAI_API_KEY
+    if _openai_client is None:  # 第一次调用才创建客户端（惰性初始化）
+        _openai_client = OpenAI()  # 自动读取环境变量 OPENAI_API_KEY
 
     # 把系统提示词放到消息列表最前面。*messages 是「解包」：把已有消息摊开拼进来。📘[手册:⑧]
-    full_messages = [{"role": "system", "content": TUTOR_SYSTEM_PROMPT}, *messages]
+    full_messages = [{"role": "system", "content": system}, *messages]
 
     # stream=True：让 OpenAI 以「一段段」的方式返回，而不是等全部生成完。
-    stream = _client.chat.completions.create(
+    stream = _openai_client.chat.completions.create(
         model=MODEL,
         messages=full_messages,
         # 新一代 OpenAI 模型用 max_completion_tokens（旧的 max_tokens 已弃用）。
@@ -71,34 +77,41 @@ def _stream_openai(messages: list[dict]):  # 参数是「字典的列表」📘[
 
 
 # ── Anthropic 流式实现 ────────────────────────────────────────────
-def _stream_anthropic(messages: list[dict]):
+def _stream_anthropic(messages: list[dict], system: str):
     """Anthropic 流式：system 是单独的参数（不在 messages 里）。"""
-    global _client
+    global _anthropic_client
     from anthropic import Anthropic
 
-    if _client is None:
-        _client = Anthropic()  # 自动读取环境变量 ANTHROPIC_API_KEY
+    if _anthropic_client is None:
+        _anthropic_client = Anthropic()  # 自动读取环境变量 ANTHROPIC_API_KEY
 
     # Anthropic 的流式必须用 with：缩进块结束时会自动关闭连接。📘[手册:⑤]
-    with _client.messages.stream(
+    with _anthropic_client.messages.stream(
         model=MODEL,
         max_tokens=1024,
-        system=TUTOR_SYSTEM_PROMPT,  # 注意：这里 system 是独立参数，和 OpenAI 不同
-        messages=messages,
+        system=system,  # 注意：这里 system 是独立参数，和 OpenAI 不同
+        # messages 我们传的是普通的 list[dict]，而 SDK 的类型标注要求更严格的 TypedDict
+        #（MessageParam，role 要是字面量 "user"/"assistant"）。运行时完全没问题，
+        # 这里只是「类型标注」层面的差异，所以精准关掉这一条告警。📘[手册:⑱]
+        messages=messages,  # pyright: ignore[reportArgumentType]
     ) as stream:
         for text in stream.text_stream:  # SDK 已经帮你把文本增量拆好了
             yield text
 
 
 # ── 对外统一入口 ──────────────────────────────────────────────────
-def stream_reply(messages: list[dict]):
+def stream_reply(messages: list[dict], system: str | None = None):
     """把对话历史发给 LLM，逐段 yield 回复文本（生成器）。
 
     messages: [{"role": "user"|"assistant", "content": "..."}, ...]
+    system:   系统提示词。不传(None)就用默认导师人格 TUTOR_SYSTEM_PROMPT；
+              M1 的脚本场景会传入「场景版系统提示词」(见 engine.build_script_system_prompt)。
     底层用 OpenAI 还是 Anthropic 由 LLM_PROVIDER 决定。
     """
+    # `a or b`：system 为 None(假值) 时退回默认导师提示词。📘[手册:⑩]
+    system = system or TUTOR_SYSTEM_PROMPT
     # yield from：把子生成器的所有产出原样转发出去。📘[手册:④]
     if PROVIDER == "anthropic":
-        yield from _stream_anthropic(messages)
+        yield from _stream_anthropic(messages, system)
     else:
-        yield from _stream_openai(messages)
+        yield from _stream_openai(messages, system)

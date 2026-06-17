@@ -212,6 +212,58 @@ print(text, end="", flush=True)
 
 ---
 
+## ⑮ 生成器表达式 + next()（≈ JS 的 .find）
+
+```python
+return next((s for s in _SCRIPTS if s.id == script_id), None)
+```
+
+- `(x for x in xs if 条件)` 是「**生成器表达式**」：写法像列表推导式，但用 `()` 而不是 `[]`，它**不会一次性生成整个列表**，而是「要一个算一个」（惰性）。
+- `next(生成器, 默认值)`：从生成器里取**第一个**值；取完了（没有符合的）就返回「默认值」而不报错。
+- 合起来 `next((s for s in xs if cond), None)` ≈ JS 的 `xs.find(s => cond) ?? null`：找第一个满足条件的，没有就 `None`。
+- 为什么不直接用列表推导式 `[s for s in xs if cond][0]`？那样会遍历整个列表再取第 0 个，且空列表取 `[0]` 会报错。生成器版本更省、更安全。
+
+---
+
+## ⑯ str.join（把列表拼成字符串）
+
+```python
+beats_text = "\n".join(beat_lines)     # 用换行把多行拼成一段
+points_text = "、".join(script.target_points)   # 用顿号把词拼成一行
+```
+
+- 写法是 `"分隔符".join(字符串列表)`：用「分隔符」把列表里的每个字符串连起来。≈ JS 的 `arr.join('分隔符')`，只是 Python 里**分隔符在前、列表在后**（主语反过来）。
+- 注意：列表里的元素**必须都是字符串**，否则报错（不像 JS 会自动转）。要拼数字得先 `str(x)`。
+
+---
+
+## ⑰ enumerate（遍历时同时拿到序号）
+
+```python
+for i, b in enumerate(script.beats, start=1):
+    print(f"{i}. {b.intent}")
+```
+
+- `enumerate(序列)` 在遍历时把「**序号, 元素**」一对一起给你 ≈ JS 的 `arr.entries()` 或 `arr.forEach((b, i) => ...)`。
+- `start=1`：序号从 1 开始（默认从 0）。这里要给节点编号 1./2./3.，所以用 1。
+- `for i, b in ...`：一次解包出两个变量（序号 `i`、元素 `b`），就是「元组解包」。
+
+---
+
+## ⑱ 关掉某一行的类型告警（pyright: ignore / type: ignore）
+
+```python
+messages=messages,  # pyright: ignore[reportArgumentType]
+```
+
+- 类型检查器（本项目用 **pyright**）有时会对**运行时完全正确**的代码报「类型对不上」。常见于：第三方 SDK 把参数标注成很严格的 `TypedDict`，而我们传的是普通 `dict`。
+- `# pyright: ignore[规则名]`：**只关掉这一行的这一条**告警（这里是 `reportArgumentType`），其它告警照常报——比一刀切更安全，不会顺手把真 bug 也藏了。
+- 还有个更通用的 `# type: ignore`（mypy 也认），但它会关掉这一行的**所有**告警，不够精准。
+- 心法：**能改类型就改类型，改不动（第三方标注太严）才 ignore，且一定写注释说明为什么**——否则后来人不知道这行是不是真有问题。
+- 对比 TS：≈ `// @ts-expect-error` / `// @ts-ignore`。`@ts-expect-error` 更像 `pyright: ignore`（还会在「其实没错」时反过来提醒你删掉它）。
+
+---
+
 ## 附：Python 用「缩进」表示代码块
 
 Python 没有 `{}`，靠**缩进**（统一 4 个空格）划分代码块。冒号 `:` 后面那段缩进就是块体。缩进不一致会直接报错（`IndentationError`）。这是和 JS 最显眼的区别之一。

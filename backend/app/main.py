@@ -17,7 +17,9 @@ from fastapi.responses import (
 )  # 「流式」响应：边生成边发，不一次性返回
 from pydantic import BaseModel  # 数据校验：定义请求体的形状 📘[手册:⑪]
 
+from .engine import build_script_system_prompt  # 把脚本拼成「场景版系统提示词」📘[手册:①]
 from .llm import stream_reply  # 从同包 llm.py 导入我们封装好的生成器 📘[手册:①]
+from .scripts import Script, get_script, list_scripts  # 脚本数据与查询 📘[手册:①]
 
 # 创建应用实例。title 会显示在自动生成的 API 文档（/docs）里。
 app = FastAPI(title="chinagent")
@@ -42,6 +44,9 @@ class Message(BaseModel):
 
 class ChatRequest(BaseModel):
     messages: list[Message]  # 「Message 的列表」——整段对话历史
+    # 可选的脚本 id：带上就进入「场景脚本模式」，不带(None)就是自由聊天。
+    # `str | None = None` 表示这个字段可省略；前端不传时默认 None。📘[手册:②⑩]
+    script_id: str | None = None
 
 
 # ── 路由：健康检查 ────────────────────────────────────────────────
@@ -49,6 +54,14 @@ class ChatRequest(BaseModel):
 @app.get("/health")
 def health():
     return {"ok": True}  # 返回 dict，FastAPI 自动转成 JSON 响应
+
+
+# ── 路由：列出内置脚本 ────────────────────────────────────────────
+# 前端用它渲染「场景选择」界面。response_model 声明返回的形状是「Script 的列表」，
+# FastAPI 会据此把 Pydantic 对象自动序列化成 JSON，并写进 /docs 文档。
+@app.get("/scripts", response_model=list[Script])
+def scripts():
+    return list_scripts()
 
 
 # ── 路由：流式对话 ────────────────────────────────────────────────
@@ -60,9 +73,16 @@ def chat_stream(req: ChatRequest):
     # 等价于 JS 的 req.messages.map(m => ({role: m.role, content: m.content}))
     msgs = [{"role": m.role, "content": m.content} for m in req.messages]
 
+    # 决定系统提示词：带了 script_id 且能查到脚本 → 用「场景版」；否则保持 None（= 自由聊天）。
+    system = None
+    if req.script_id:
+        script = get_script(req.script_id)  # 查不到返回 None
+        if script:
+            system = build_script_system_prompt(script)
+
     # 内部定义一个「生成器函数」，逐条产出 SSE 文本行。📘[手册:④]
     def event_generator():
-        for text in stream_reply(msgs):  # 遍历 LLM 吐出的每一段文本
+        for text in stream_reply(msgs, system):  # 遍历 LLM 吐出的每一段文本
             # SSE 协议格式：每条事件是「data: <内容>」加一个空行(\n\n)。
             # json.dumps(...) 把字典转成 JSON 字符串；ensure_ascii=False 保留中文不转义。
             # f"..." 是字符串插值。📘[手册:③]
