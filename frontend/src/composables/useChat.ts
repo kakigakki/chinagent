@@ -5,7 +5,8 @@
 
 import { ref } from 'vue'
 import { streamChat } from '@/api/chatApi'
-import type { ChatMessage } from '@/types'
+import { detectErrors } from '@/api/errorApi'
+import type { ChatMessage, ErrorRecord } from '@/types'
 
 export function useChat() {
   const messages = ref<ChatMessage[]>([])
@@ -14,6 +15,9 @@ export function useChat() {
   const error = ref<string | null>(null)
   // 当前场景脚本 id：null = 自由聊天；有值 = 脚本模式（随请求发给后端）。
   const scriptId = ref<string | null>(null)
+  // M2：每条用户消息识别到的错误，按「用户消息在 messages 里的下标」存。
+  // 例：errorsByIndex[3] = 第 3 条消息（某条用户发言）的纠错卡数据。
+  const errorsByIndex = ref<Record<number, ErrorRecord[]>>({})
 
   // 核心：把一组 payload 发给后端，并把流式回复逐字填进新的助手气泡。
   // payload 不一定等于界面上的 messages（开场种子消息只进 payload、不显示）。
@@ -46,8 +50,19 @@ export function useChat() {
 
     input.value = ''
     messages.value.push({ role: 'user', content: text })
+    const userIdx = messages.value.length - 1 // 这条用户消息的下标，纠错卡挂到它名下
     // 请求体含「已完成」的会话历史，不含下面那条即将流式填充的空助手消息。
     const payload = messages.value.map((m) => ({ role: m.role, content: m.content }))
+
+    // M2：错误识别和流式回复**并行**跑——不 await，不阻塞对话。识别完了再把卡片填进去。
+    detectErrors(payload)
+      .then((errs) => {
+        if (errs.length) errorsByIndex.value[userIdx] = errs
+      })
+      .catch(() => {
+        /* 识别失败不影响对话，静默忽略 */
+      })
+
     await runStream(payload)
   }
 
@@ -57,6 +72,7 @@ export function useChat() {
     if (isLoading.value) return
     scriptId.value = id
     messages.value = []
+    errorsByIndex.value = {} // 换场景清空旧的纠错卡
     const seed: ChatMessage[] = [{ role: 'user', content: '（请开始这个场景，按你的角色主动开场。）' }]
     await runStream(seed)
   }
@@ -65,8 +81,9 @@ export function useChat() {
   function exitScript() {
     scriptId.value = null
     messages.value = []
+    errorsByIndex.value = {}
     error.value = null
   }
 
-  return { messages, input, isLoading, error, scriptId, send, startScript, exitScript }
+  return { messages, input, isLoading, error, scriptId, errorsByIndex, send, startScript, exitScript }
 }

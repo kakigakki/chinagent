@@ -9,7 +9,8 @@ import { useChat } from '@/composables/useChat'
 import { useScripts } from '@/composables/useScripts'
 import type { Script } from '@/types'
 
-const { messages, input, isLoading, scriptId, send, startScript, exitScript } = useChat()
+const { messages, input, isLoading, scriptId, errorsByIndex, send, startScript, exitScript } =
+  useChat()
 const { scripts, loading: scriptsLoading, error: scriptsError, load } = useScripts()
 
 // 进页面就把脚本列表拉好（选择面板要用）。
@@ -55,7 +56,7 @@ function onExit() {
       @select="onSelect"
       @cancel="pickerOpen = false"
     />
-    <MessageList v-else :messages="messages">
+    <MessageList v-else :messages="messages" :errors-by-index="errorsByIndex">
       <template #empty>
         跟小梅说点什么吧，比如「你好，我想练习中文」——或点右上角「选择场景」开始引导练习。
       </template>

@@ -17,6 +17,16 @@ export interface Beat {
   expect: string
 }
 
+// ── 错误识别（M2，对应后端 errors.py）────────────────────────────
+export type ErrorType = 'tone' | 'vocab' | 'false_friend' | 'grammar' | 'usage'
+
+export interface ErrorRecord {
+  type: ErrorType
+  original: string // 用户原话里出错的片段
+  correction: string // 正确说法
+  explanation: string // 为什么错（日语解释）
+}
+
 // 一个完整脚本（对应后端 Script）。
 export interface Script {
   id: string
