@@ -1,0 +1,34 @@
+// 全局共享类型。与后端的 Pydantic 模型（app/scripts.py、app/main.py）一一对应。
+// 放在这里集中维护，组件/composable/api 都从 '@/types' 引用，避免到处重复定义。
+
+// ── 对话 ──────────────────────────────────────────────────────────
+export interface ChatMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+// ── 场景脚本 ──────────────────────────────────────────────────────
+export type ScriptCategory = 'business' | 'daily' | 'travel' | 'custom'
+
+// 一个对话节点（对应后端 Beat）。
+export interface Beat {
+  intent: string
+  ai_prompt: string
+  expect: string
+}
+
+// 一个完整脚本（对应后端 Script）。
+export interface Script {
+  id: string
+  title: string
+  category: ScriptCategory
+  level_range: string
+  goal: string
+  roles: string
+  target_points: string[]
+  interference_notes: string
+  beats: Beat[]
+  branches: string
+  success: string
+  adapt_rules: string | null
+}

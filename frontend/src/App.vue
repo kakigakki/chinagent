@@ -1,73 +1,66 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
-import { useChat } from './composables/useChat'
+// 根组件：只做「布局 + 状态编排」，UI 细节都拆进了 components/。
+import { computed, onMounted, ref } from 'vue'
+import ChatHeader from '@/components/chat/ChatHeader.vue'
+import ChatInput from '@/components/chat/ChatInput.vue'
+import MessageList from '@/components/chat/MessageList.vue'
+import ScriptPicker from '@/components/script/ScriptPicker.vue'
+import { useChat } from '@/composables/useChat'
+import { useScripts } from '@/composables/useScripts'
+import type { Script } from '@/types'
 
-const { messages, input, isLoading, send } = useChat()
+const { messages, input, isLoading, scriptId, send, startScript, exitScript } = useChat()
+const { scripts, loading: scriptsLoading, error: scriptsError, load } = useScripts()
 
-// 新消息进来时自动滚到底部
-const scrollEl = ref<HTMLElement | null>(null)
-watch(
-  () => messages.value.map((m) => m.content).join(''),
-  async () => {
-    await nextTick()
-    scrollEl.value?.scrollTo({ top: scrollEl.value.scrollHeight })
-  },
+// 进页面就把脚本列表拉好（选择面板要用）。
+onMounted(load)
+
+// 场景选择面板是否打开。
+const pickerOpen = ref(false)
+
+// 当前激活的脚本对象（按 id 在列表里找），传给顶部栏显示场景与目标。
+const activeScript = computed<Script | undefined>(() =>
+  scripts.value.find((s) => s.id === scriptId.value),
 )
 
-function onKeydown(e: KeyboardEvent) {
-  // Enter 发送，Shift+Enter 换行
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault()
-    send()
-  }
+function openPicker() {
+  load() // 兜底：万一首次加载失败，打开时再拉一次
+  pickerOpen.value = true
+}
+function onSelect(id: string) {
+  pickerOpen.value = false
+  startScript(id)
+}
+function onExit() {
+  exitScript()
+  pickerOpen.value = false
 }
 </script>
 
 <template>
   <div class="mx-auto flex h-screen max-w-2xl flex-col gap-3 p-4">
-    <header>
-      <h1 class="text-xl font-bold">小梅 · 中文学习伙伴</h1>
-      <p class="text-sm opacity-60">面向日本人的 AI 中文陪练 — M0 流式对话</p>
-    </header>
+    <ChatHeader
+      :active-script="activeScript"
+      :loading="isLoading"
+      @open-picker="openPicker"
+      @exit-script="onExit"
+    />
 
-    <!-- 消息区：daisyUI 的 chat 组件做气泡 -->
-    <main ref="scrollEl" class="rounded-box bg-base-200 flex-1 overflow-y-auto p-4">
-      <p v-if="messages.length === 0" class="mt-10 text-center opacity-50">
-        跟小梅说点什么吧，比如「你好，我想练习中文」。
-      </p>
-      <div
-        v-for="(m, i) in messages"
-        :key="i"
-        class="chat"
-        :class="m.role === 'user' ? 'chat-end' : 'chat-start'"
-      >
-        <div
-          class="chat-bubble whitespace-pre-wrap"
-          :class="m.role === 'user' ? 'chat-bubble-primary' : ''"
-        >
-          {{ m.content || '…' }}
-        </div>
-      </div>
-    </main>
+    <!-- 选择面板 与 消息区 二选一 -->
+    <ScriptPicker
+      v-if="pickerOpen"
+      :scripts="scripts"
+      :loading="scriptsLoading"
+      :error="scriptsError"
+      @select="onSelect"
+      @cancel="pickerOpen = false"
+    />
+    <MessageList v-else :messages="messages">
+      <template #empty>
+        跟小梅说点什么吧，比如「你好，我想练习中文」——或点右上角「选择场景」开始引导练习。
+      </template>
+    </MessageList>
 
-    <!-- 输入区 -->
-    <footer class="flex items-end gap-2">
-      <textarea
-        v-model="input"
-        :disabled="isLoading"
-        rows="1"
-        class="textarea textarea-bordered flex-1 resize-none"
-        placeholder="用中文聊天（Enter 发送，Shift+Enter 换行）"
-        @keydown="onKeydown"
-      />
-      <button
-        class="btn btn-primary"
-        :disabled="isLoading || !input.trim()"
-        @click="send"
-      >
-        <span v-if="isLoading" class="loading loading-dots loading-sm" />
-        <span v-else>发送</span>
-      </button>
-    </footer>
+    <ChatInput v-model="input" :disabled="isLoading || pickerOpen" :loading="isLoading" @send="send" />
   </div>
 </template>
