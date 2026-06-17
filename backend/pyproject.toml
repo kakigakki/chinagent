@@ -1,0 +1,42 @@
+# 现代 Python 工程的单一配置入口：依赖、工具配置都写这里（取代 requirements.txt）。
+# 配套 uv（依赖管理）+ ruff（lint + format）。
+#
+# 常用命令（在 backend/ 下）：
+#   uv sync            # 按本文件创建/同步 .venv 并装好依赖
+#   uv add <包>        # 加一个依赖（自动写进下面 dependencies 并安装）
+#   uv run uvicorn app.main:app --reload   # 在 venv 里跑
+#   uv run ruff format .   # 格式化
+#   uv run ruff check .    # 静态检查
+
+[project]
+name = "chinagent-backend"
+version = "0.1.0"
+description = "面向日本人的 AI 中文学习伙伴 —— 后端"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "openai>=1.50",
+    "anthropic>=0.40",
+    "instructor>=1.10",       # 结构化输出：传 Pydantic 模型即可，跨供应商统一
+    "pydantic-settings>=2.0", # 配置：用一个 Settings 类集中管理 env，替代散落的 os.getenv
+]
+
+# 这是一个「应用」而非要发布的「库」，所以不要让 uv 把项目本身当包来构建/安装，
+# 只装依赖即可。
+[tool.uv]
+package = false
+
+# ── ruff：lint + format 一把梭（取代 black + flake8 + isort）──────────
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+# E/F=pycodestyle+pyflakes，I=isort(导入排序)，UP=pyupgrade(用新语法)，B=bugbear(常见坑)
+select = ["E", "F", "I", "UP", "B"]
+# 教学注释很长，不强制行宽（E501）；其余照查。
+ignore = ["E501"]
+
+[tool.ruff.format]
+quote-style = "double"

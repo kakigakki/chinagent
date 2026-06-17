@@ -34,18 +34,19 @@ chinagent/
 
 需要两个终端：一个跑后端，一个跑前端。
 
-### 1. 后端（Python）
+### 1. 后端（Python，用 [uv](https://docs.astral.sh/uv/) 管理依赖）
 
 ```bash
 cd backend
-cp .env.example .env          # 编辑 .env，填入 OPENAI_API_KEY（默认供应商 OpenAI）
-                              # Key 获取：https://platform.openai.com/api-keys
-                              # 切回 Anthropic：加 LLM_PROVIDER=anthropic + ANTHROPIC_API_KEY
-source .venv/bin/activate     # 虚拟环境已建好、依赖已装
-uvicorn app.main:app --reload # 跑在 http://127.0.0.1:8000
+cp .env.example .env             # 编辑 .env，填入 OPENAI_API_KEY（默认供应商 OpenAI）
+                                 # Key 获取：https://platform.openai.com/api-keys
+                                 # 切回 Anthropic：加 LLM_PROVIDER=anthropic + ANTHROPIC_API_KEY
+uv sync                          # 按 pyproject.toml 建 .venv 并装依赖
+uv run uvicorn app.main:app --reload   # 跑在 http://127.0.0.1:8000
 ```
 
-> 想不开前端、最快验证 AI 核心：`python cli.py`（终端里直接和小梅聊）。
+> 想不开前端、最快验证 AI 核心：`uv run python cli.py`（终端里直接和小梅聊）。
+> 代码风格：`uv run ruff format .` 格式化，`uv run ruff check .` 静态检查。
 
 ### 2. 前端（Vue）
 

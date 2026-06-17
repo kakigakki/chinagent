@@ -31,12 +31,14 @@ err()  { printf '\033[31m✘ %s\033[0m\n' "$1" >&2; }
 port_open() { (exec 3<>"/dev/tcp/$1/$2") 2>/dev/null; }
 
 # ── 预检 + 自动补依赖 ─────────────────────────────────────────────
-# 后端虚拟环境
+# 后端虚拟环境：用 uv 按 pyproject.toml 同步（首次会建 .venv 并装依赖）。
 if [ ! -x "$BACKEND/.venv/bin/uvicorn" ]; then
-  warn "后端依赖未就绪，正在创建 .venv 并安装 requirements（首次会慢一点）…"
-  python3 -m venv "$BACKEND/.venv"
-  "$BACKEND/.venv/bin/python" -m pip install --quiet --upgrade pip
-  "$BACKEND/.venv/bin/python" -m pip install --quiet -r "$BACKEND/requirements.txt"
+  if ! command -v uv >/dev/null 2>&1; then
+    err "未找到 uv（本项目用它管理依赖）。请先安装：brew install uv  或  https://docs.astral.sh/uv/"
+    exit 1
+  fi
+  warn "后端依赖未就绪，正在 uv sync（首次会慢一点）…"
+  ( cd "$BACKEND" && uv sync )
 fi
 
 # 后端 .env（不读取内容，只检查是否存在并提醒填 Key）
