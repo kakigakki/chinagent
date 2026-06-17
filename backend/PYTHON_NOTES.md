@@ -264,6 +264,64 @@ messages=messages,  # pyright: ignore[reportArgumentType]
 
 ---
 
+## ⑲ Literal 字面量类型（枚举感）
+
+```python
+from typing import Literal
+
+ErrorType = Literal["tone", "vocab", "false_friend", "grammar", "usage"]
+
+class ErrorRecord(BaseModel):
+    type: ErrorType        # 这个字段只能是上面那 5 个字符串之一
+```
+
+- `Literal["a", "b", ...]`：限定一个值**只能取列出的那几个字面量之一** ≈ TS 的联合字面量类型 `type X = 'a' | 'b'`。
+- 配合 Pydantic：传进来的 `type` 不在列表里，校验会直接报错——比单纯标 `str` 严格得多。
+- 可以先 `X = Literal[...]` 起个别名，再到处复用（就像 TS 的 `type` 别名）。
+- 和「运行时枚举」`enum.Enum` 的区别：`Literal` 更轻，就是给类型检查/校验用的字符串约束，不额外造对象。
+
+---
+
+## ⑳ TypeVar（泛型：让返回类型「跟着传入的类走」）
+
+```python
+from typing import TypeVar
+from pydantic import BaseModel
+
+_TModel = TypeVar("_TModel", bound=BaseModel)   # 一个"类型变量"，约束为 BaseModel 的子类
+
+def complete_structured(..., response_model: type[_TModel]) -> _TModel:
+    ...
+```
+
+- `TypeVar` 就是泛型的「占位类型」≈ TS 的 `<T>`。`bound=BaseModel` ≈ TS 的 `<T extends BaseModel>`。
+- 妙处：`response_model: type[_TModel]) -> _TModel` 表示「**传进来什么模型类，就返回那个类的实例**」。
+  传 `ErrorList` 进去，类型检查器/IDE 就知道返回值是 `ErrorList`（能自动补全 `.errors`），而不是笼统的 `BaseModel`。
+- `type[_TModel]`：参数是「类本身」（`ErrorList` 这个类），不是它的实例。≈ TS 的 `new(): T` / `Type<T>`。
+- 不用泛型也能跑（标成 `BaseModel` 即可），但泛型让调用处的类型更精确，是库代码的常见写法。
+
+---
+
+## ㉑ @property（把方法当属性用）
+
+```python
+class Settings(BaseSettings):
+    chinagent_model: str | None = None
+
+    @property
+    def model(self) -> str:                       # 定义时是方法
+        return self.chinagent_model or "gpt-4o"
+
+settings.model        # 用时不加括号，像访问字段一样（不是 settings.model()）
+```
+
+- `@property` 装饰器把一个方法变成「只读属性」：调用方写 `obj.x` 而不是 `obj.x()`。
+- 适合「**由其它字段算出来**」的值（这里 model = 环境变量或默认值），既能封装逻辑、又对外像普通属性。
+- ≈ TS/JS 的 `get model() { ... }`（getter）。
+- 想可写就再加 `@model.setter`；本项目只读，不需要。
+
+---
+
 ## 附：Python 用「缩进」表示代码块
 
 Python 没有 `{}`，靠**缩进**（统一 4 个空格）划分代码块。冒号 `:` 后面那段缩进就是块体。缩进不一致会直接报错（`IndentationError`）。这是和 JS 最显眼的区别之一。

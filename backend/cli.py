@@ -28,8 +28,8 @@ def main():
         if user in ("quit", "exit", "q"):  # x in (...) 判断是否是其中之一
             print("再见！")
             break
-        if not user:        # 空输入（not 空串 = True）就跳过本轮
-            continue        # 回到 while 顶部
+        if not user:  # 空输入（not 空串 = True）就跳过本轮
+            continue  # 回到 while 顶部
 
         # 把用户这句加进历史（字典 = JS 的对象字面量）
         history.append({"role": "user", "content": user})
@@ -39,8 +39,8 @@ def main():
         reply = ""
         for text in stream_reply(history):  # 遍历生成器：拿一段、打一段（打字机效果）📘[手册:④]
             print(text, end="", flush=True)
-            reply += text   # 同时把完整回复攒起来
-        print()             # 这一行单独 print() 只为输出一个换行
+            reply += text  # 同时把完整回复攒起来
+        print()  # 这一行单独 print() 只为输出一个换行
 
         # 把小梅的完整回复也加进历史，下一轮模型才有上下文
         history.append({"role": "assistant", "content": reply})
