@@ -322,6 +322,29 @@ settings.model        # 用时不加括号，像访问字段一样（不是 sett
 
 ---
 
+## ㉒ Pydantic field_validator（字段校验 → 配合 instructor 自动重试）
+
+```python
+from pydantic import BaseModel, field_validator
+
+class ErrorRecord(BaseModel):
+    explanation: str
+
+    @field_validator("explanation")
+    @classmethod
+    def _must_be_japanese(cls, v: str) -> str:
+        if not _KANA.search(v):
+            raise ValueError("explanation は必ず日本語で")  # 不合规就抛
+        return v                                            # 合规就原样返回
+```
+
+- `@field_validator("字段名")` + `@classmethod`：声明「校验这个字段」的方法。校验通过 `return v`，不通过 `raise ValueError(...)`。
+- **威力在于配合 instructor**：结构化输出时，校验器一 raise，instructor 会把报错信息喂回给模型让它**重做**（直到合规或用尽 `max_retries`）。于是「explanation 必须是日语」这种约束**从 prompt 祈祷变成代码强制**。
+- 这是把「prompt 调不稳」的问题**部分转成代码问题**的关键技巧——能写成校验的，就别只靠 prompt 嘱咐。
+- ≈ zod 的 `.refine()`：定义「值必须满足的条件」，不满足就报错。
+
+---
+
 ## 附：Python 用「缩进」表示代码块
 
 Python 没有 `{}`，靠**缩进**（统一 4 个空格）划分代码块。冒号 `:` 后面那段缩进就是块体。缩进不一致会直接报错（`IndentationError`）。这是和 JS 最显眼的区别之一。
