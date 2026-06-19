@@ -7,12 +7,24 @@ app/routers/ 下（chat / scripts / errors），业务在 app/services/，模型
 启动：uvicorn app.main:app --reload
 """
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.llm import flush
 from app.routers import chat, errors, scripts
 
-app = FastAPI(title="chinagent")
+
+# lifespan：FastAPI 管理「启动 / 关闭」生命周期的现代写法（取代旧的 @app.on_event）。
+# yield 前是启动逻辑、yield 后是关闭逻辑——这里在关闭时把 Langfuse 缓冲的 trace 发完。📘[手册:㉕]
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield
+    flush()
+
+
+app = FastAPI(title="chinagent", lifespan=lifespan)
 
 # 开发期放行所有来源（前端 5173、后端 8000 属跨域）。上线前收紧 allow_origins。
 app.add_middleware(

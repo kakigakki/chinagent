@@ -345,6 +345,68 @@ class ErrorRecord(BaseModel):
 
 ---
 
+## ㉓ contextlib.contextmanager（用 yield 写「with 上下文」）
+
+```python
+from contextlib import contextmanager
+
+@contextmanager
+def observe_generation(name, model, messages):
+    gen = open_record(...)      # ← yield 之前 = 进入 with 时执行（准备）
+    try:
+        yield gen               # ← 把 gen 交给 with ... as gen，然后暂停
+    finally:
+        gen.finish()            # ← 离开 with 块时执行（收尾）
+
+with observe_generation(...) as gen:   # 进入：跑到 yield，拿到 gen
+    gen.update(output=...)             # 块体
+# 离开块：从 yield 处继续，跑收尾
+```
+
+- `with` 需要一个「上下文管理器」（要实现 `__enter__`/`__exit__`）。`@contextmanager` 让你**用一个带单个 `yield` 的普通函数**就写出来，不用写类。
+- `yield` 把代码切两半：**之前=进入时**（开资源 / 计时开始），**之后=离开时**（关资源 / 计时结束、上报）。`yield` 出来的值就是 `as gen` 里的 `gen`。
+- 想保证收尾一定执行（即使块里抛异常）就包 `try/finally`。本项目里 streaming 不抛异常、靠 join 收尾，所以没写 try。
+- 和 ④ 生成器是同一个 `yield` 关键字，但用途不同：生成器是"产出一串值"，这里是"把控制权交出去一次、再拿回来收尾"。
+- ≈ 没有直接对应；类似「自带 try/finally 的作用域」，或 React `useEffect(() => {... return cleanup})` 的「设置 + 清理」成对结构。
+
+---
+
+## ㉔ getattr（按名字动态取属性，取不到给默认值）
+
+```python
+usage = getattr(completion, "usage", None)        # 有 .usage 就取，没有 → None（不报错）
+inp = getattr(usage, "prompt_tokens", None) or getattr(usage, "input_tokens", None)
+```
+
+- `getattr(对象, "属性名", 默认值)` = `对象.属性名`，但**属性不存在时返回默认值而不是抛 AttributeError**。
+- 用途：对付「形状不确定」的对象。这里 OpenAI 的 usage 有 `prompt_tokens`、Anthropic 的有 `input_tokens`，字段名不同——用 getattr + `or` 兼容两家，谁有取谁。
+- 不给默认值（`getattr(o, "x")`）就等价于 `o.x`，取不到照样抛错。
+- ≈ JS 的 `obj?.x ?? 默认值`（可选链 + 空值合并），但 Python 是按**字符串名**取，所以还能 `getattr(o, 变量)` 动态决定取哪个属性。
+
+---
+
+## ㉕ FastAPI lifespan（应用「启动 / 关闭」钩子）
+
+```python
+from contextlib import asynccontextmanager
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # yield 之前：启动时逻辑（建连接池、预热……）
+    yield
+    # yield 之后：关闭时逻辑（关连接、flush 缓冲……）
+    flush()
+
+app = FastAPI(lifespan=lifespan)
+```
+
+- 就是 ㉓ 那个 `@contextmanager` 的**异步版**（`@asynccontextmanager` + `async def`）：`yield` 前=启动、`yield` 后=关闭，整个应用的生命周期就是这一个 with。
+- FastAPI 启动时进入、收到关闭信号时离开。取代了旧的 `@app.on_event("startup"/"shutdown")`（已弃用）。
+- 本项目只用关闭那半：进程退出前把 Langfuse 缓冲里的 trace `flush()` 掉，别丢最后几条。
+- ≈ 服务器框架的 "onListen / onClose"，或 Vue 的 `onMounted / onUnmounted` 合并成一个函数。
+
+---
+
 ## 附：Python 用「缩进」表示代码块
 
 Python 没有 `{}`，靠**缩进**（统一 4 个空格）划分代码块。冒号 `:` 后面那段缩进就是块体。缩进不一致会直接报错（`IndentationError`）。这是和 JS 最显眼的区别之一。

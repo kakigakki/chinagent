@@ -5,8 +5,14 @@
 - 供应商、模型、API Key 都来自 app.core.config.settings（集中配置）。
 - streaming 封装成「逐段 yield 文本」；结构化输出用 instructor，传 Pydantic 模型即可。
 
+可观测性（Langfuse）按官方建议「能集成就别手写」分两条路：
+- **OpenAI（默认）走官方 drop-in**：把客户端换成 `langfuse.openai.OpenAI`，调用自动记成
+  generation（model / token / 流式用量全自动）。tracing 关掉时退回裸 `openai.OpenAI`。
+- **Anthropic 没有干净的 drop-in**：用 tracing.observe_generation() 手写一层包起来。
+
 📘 本文件涉及的难语法：① 导入 / ② 类型注解 / ④ 生成器yield / ⑤ with /
-   ⑧ 解包* / ⑨ global+惰性初始化 / ⑩ 取默认值 / ⑳ TypeVar泛型 —— 详见 PYTHON_NOTES.md
+   ⑧ 解包* / ⑨ global+惰性初始化 / ⑩ 取默认值 / ⑳ TypeVar泛型 / ㉓ contextmanager
+   —— 详见 PYTHON_NOTES.md
 """
 
 from typing import Any, TypeVar
@@ -14,6 +20,8 @@ from typing import Any, TypeVar
 from pydantic import BaseModel
 
 from app.core.config import settings
+from app.llm.tracing import enabled as tracing_on
+from app.llm.tracing import observe_generation, usage_from_completion
 from app.prompts import TUTOR_SYSTEM_PROMPT
 
 # 裸客户端（streaming 用）和 instructor 客户端（结构化用）都惰性初始化、分供应商各存一份。
@@ -24,31 +32,45 @@ _instructor_openai = None
 _instructor_anthropic = None
 
 
-# ── OpenAI 流式实现 ───────────────────────────────────────────────
+# ── OpenAI 流式实现（走 Langfuse 官方 drop-in）────────────────────────
 def _stream_openai(messages: list[dict], system: str):
     """OpenAI 流式：system 提示放进 messages 数组（role=system）。"""
     global _openai_client
-    from openai import OpenAI
+    # 开了 tracing 就用 langfuse 的 drop-in（自动把这次调用记成 generation）；否则用裸 OpenAI。
+    if tracing_on:
+        # langfuse 文档钦定的公开用法，但它没列进 __all__，pyright 会误报私有导入，忽略之。
+        from langfuse.openai import OpenAI  # pyright: ignore[reportPrivateImportUsage]
+    else:
+        from openai import OpenAI
 
     if _openai_client is None:
         _openai_client = OpenAI(api_key=settings.openai_api_key)
 
     # 把系统提示词放到消息列表最前面。*messages 是「解包」。📘[手册:⑧]
     full_messages = [{"role": "system", "content": system}, *messages]
+    extra: dict[str, Any] = {}
+    if tracing_on:
+        # 流式默认不回传 token 用量，必须显式要；name 是给 Langfuse 这条 trace 起的名字。
+        extra["stream_options"] = {"include_usage": True}
+        extra["name"] = "chat-response"
     stream = _openai_client.chat.completions.create(
         model=settings.model,
         messages=full_messages,
         # 新一代 OpenAI 模型用 max_completion_tokens（旧的 max_tokens 已弃用）。
         max_completion_tokens=2048,
         stream=True,
+        **extra,
     )
     for chunk in stream:
+        # include_usage 会在最后多发一个「只有 usage、choices 为空」的尾包，跳过它。
+        if not chunk.choices:
+            continue
         delta = chunk.choices[0].delta.content  # 可能是 None
         if delta:
             yield delta  # 吐一段、暂停，等外部要下一段 📘[手册:④]
 
 
-# ── Anthropic 流式实现 ────────────────────────────────────────────
+# ── Anthropic 流式实现（手写 Langfuse 记录）──────────────────────────
 def _stream_anthropic(messages: list[dict], system: str):
     """Anthropic 流式：system 是单独的参数（不在 messages 里）。"""
     global _anthropic_client
@@ -57,25 +79,34 @@ def _stream_anthropic(messages: list[dict], system: str):
     if _anthropic_client is None:
         _anthropic_client = Anthropic(api_key=settings.anthropic_api_key)
 
-    # Anthropic 的流式必须用 with：缩进块结束时自动关闭连接。📘[手册:⑤]
-    with _anthropic_client.messages.stream(
-        model=settings.model,
-        max_tokens=1024,
-        system=system,
-        # 我们传普通 list[dict]，SDK 标注要求更严格的 TypedDict；运行时没问题。📘[手册:⑱]
-        messages=messages,  # pyright: ignore[reportArgumentType]
-    ) as stream:
-        yield from stream.text_stream  # SDK 已把文本增量拆好；yield from 原样转发 📘[手册:④]
+    full_messages = [{"role": "system", "content": system}, *messages]
+    # Anthropic 没官方 drop-in，手写一层 Langfuse 记录：一边 yield、一边把每段攒进 chunks，
+    # 流结束后用 join 出的全文回填 output。📘[手册:㉓]
+    with observe_generation("chat-response", settings.model, full_messages) as gen:
+        chunks: list[str] = []
+        # Anthropic 的流式必须用 with：缩进块结束时自动关闭连接。📘[手册:⑤]
+        with _anthropic_client.messages.stream(
+            model=settings.model,
+            max_tokens=1024,
+            system=system,
+            # 我们传普通 list[dict]，SDK 标注要求更严格的 TypedDict；运行时没问题。📘[手册:⑱]
+            messages=messages,  # pyright: ignore[reportArgumentType]
+        ) as stream:
+            for text in stream.text_stream:  # SDK 已把文本增量拆好
+                chunks.append(text)
+                yield text
+        gen.update(output="".join(chunks))
 
 
 def stream_reply(messages: list[dict], system: str | None = None):
     """把对话历史发给 LLM，逐段 yield 回复文本（生成器）。供应商由配置决定。
 
     system 不传就用默认导师人格；M1 场景会传入「场景版系统提示词」。
+    tracing 各自在两个实现里处理（OpenAI 自动 / Anthropic 手写），这里只管按供应商分发。
     """
     system = system or TUTOR_SYSTEM_PROMPT  # `a or b`：None 时退回默认 📘[手册:⑩]
     if settings.provider == "anthropic":
-        yield from _stream_anthropic(messages, system)
+        yield from _stream_anthropic(messages, system)  # 原样转发一串文本 📘[手册:④]
     else:
         yield from _stream_openai(messages, system)
 
@@ -84,27 +115,38 @@ def stream_reply(messages: list[dict], system: str | None = None):
 # 结构化输出（M2）：让 LLM 直接返回一个 Pydantic 模型实例，而不是自由文本。
 # 用 instructor 统一两家：传 response_model（Pydantic 类），它负责生成 schema、
 # 解析、Pydantic 校验、失败自动重试。模型就是唯一真相源，不用手写 JSON schema。
+# OpenAI 把 instructor 套在 drop-in 上 → 结构化调用也自动进 Langfuse；Anthropic 手写包。
 # ════════════════════════════════════════════════════════════════════
 
 
-def _get_instructor_client():
-    """按供应商返回一个 instructor 包装过的客户端（第一次用时才创建）。"""
-    global _instructor_openai, _instructor_anthropic
+def _get_instructor_openai():
+    """instructor 包装的 OpenAI 客户端。tracing 开时套在 drop-in 上，调用自动被追踪。"""
+    global _instructor_openai
     import instructor
 
-    if settings.provider == "anthropic":
-        if _instructor_anthropic is None:
-            from anthropic import Anthropic
-
-            _instructor_anthropic = instructor.from_anthropic(
-                Anthropic(api_key=settings.anthropic_api_key)
-            )
-        return _instructor_anthropic
-    if _instructor_openai is None:
+    if tracing_on:
+        # langfuse 文档钦定的公开用法，但它没列进 __all__，pyright 会误报私有导入，忽略之。
+        from langfuse.openai import OpenAI  # pyright: ignore[reportPrivateImportUsage]
+    else:
         from openai import OpenAI
 
+    if _instructor_openai is None:
         _instructor_openai = instructor.from_openai(OpenAI(api_key=settings.openai_api_key))
     return _instructor_openai
+
+
+def _get_instructor_anthropic():
+    """instructor 包装的 Anthropic 客户端（追踪靠外面的 observe_generation 手写）。"""
+    global _instructor_anthropic
+    import instructor
+
+    if _instructor_anthropic is None:
+        from anthropic import Anthropic
+
+        _instructor_anthropic = instructor.from_anthropic(
+            Anthropic(api_key=settings.anthropic_api_key)
+        )
+    return _instructor_anthropic
 
 
 # TypeVar：让返回类型「跟着传入的模型类走」——传 ErrorList 进去就知道返回 ErrorList。📘[手册:⑳]
@@ -118,7 +160,6 @@ def complete_structured(
     max_retries: int = 2,
 ) -> _TModel:
     """非流式：让 LLM 返回一个 response_model（Pydantic 类）的实例。供应商无关。"""
-    client = _get_instructor_client()
     full_messages = [{"role": "system", "content": system}, *messages]
     # 限制输出长度的参数名两家不同：Anthropic 用 max_tokens；新一代 OpenAI 用
     # max_completion_tokens。标成 dict[str, Any] 是为了下面 **展开时不被 pyright 误判。📘[手册:⑱]
@@ -127,10 +168,32 @@ def complete_structured(
         if settings.provider == "anthropic"
         else {"max_completion_tokens": 2048}
     )
+
+    if settings.provider == "anthropic":
+        # Anthropic：手写 Langfuse 记录。create_with_completion 比 create 多返回一个
+        # 「原始 completion」，里头带 token 用量，拿来喂给 Langfuse 算成本。
+        client = _get_instructor_anthropic()
+        with observe_generation(
+            "error-detection", settings.detect_model, full_messages, token_limit
+        ) as gen:
+            result, completion = client.chat.completions.create_with_completion(
+                model=settings.detect_model,
+                messages=full_messages,
+                response_model=response_model,
+                max_retries=max_retries,
+                **token_limit,
+            )
+            gen.update(output=result.model_dump(), usage_details=usage_from_completion(completion))
+            return result
+
+    # OpenAI：instructor 套在 drop-in 上，调用自动进 Langfuse；tracing 开时给 trace 起个名。
+    client = _get_instructor_openai()
+    extra: dict[str, Any] = {"name": "error-detection"} if tracing_on else {}
     return client.chat.completions.create(
         model=settings.detect_model,
         messages=full_messages,
         response_model=response_model,
         max_retries=max_retries,
+        **extra,
         **token_limit,
     )

@@ -32,6 +32,17 @@ class Settings(BaseSettings):
     chinagent_model: str | None = None  # ↔ CHINAGENT_MODEL（覆盖默认对话模型）
     chinagent_detect_model: str | None = None  # ↔ CHINAGENT_DETECT_MODEL（覆盖错误识别模型）
 
+    # Langfuse 可观测性（可选）。两个 key 都配了才开启 tracing；没配就自动空转，不影响开发。
+    # 我们丢掉了 python-dotenv，.env 只被 pydantic-settings 读，不会进 os.environ；所以
+    # 这里把 key 读进来、再显式传给 Langfuse 客户端（和 OpenAI key 的处理方式一致）。
+    langfuse_public_key: str | None = None  # ↔ LANGFUSE_PUBLIC_KEY
+    langfuse_secret_key: str | None = None  # ↔ LANGFUSE_SECRET_KEY
+    # host 两个变量名都认：Python SDK 惯用 LANGFUSE_HOST，Langfuse CLI / 官方 skill 惯用
+    # LANGFUSE_BASE_URL。读哪个由下面 langfuse_url 决定；两个都没设就默认 EU cloud
+    # （美区项目要填 https://us.cloud.langfuse.com，否则 key 验证 401）。
+    langfuse_host: str | None = None  # ↔ LANGFUSE_HOST
+    langfuse_base_url: str | None = None  # ↔ LANGFUSE_BASE_URL（等价别名）
+
     # @property：把方法当属性用（settings.provider 而不是 settings.provider()）。📘[手册:㉑]
     @property
     def provider(self) -> str:
@@ -46,6 +57,16 @@ class Settings(BaseSettings):
     def detect_model(self) -> str:
         # 错误识别模型：单独设了就用，否则沿用对话模型。
         return self.chinagent_detect_model or self.model
+
+    @property
+    def langfuse_url(self) -> str:
+        # 两个变量名任选其一即可；都没设就回落 EU cloud。规整成一个值给 SDK 用。
+        return self.langfuse_host or self.langfuse_base_url or "https://cloud.langfuse.com"
+
+    @property
+    def tracing_enabled(self) -> bool:
+        # 两个 Langfuse key 都在才开启；缺任意一个就当没配，tracing 整个空转。
+        return bool(self.langfuse_public_key and self.langfuse_secret_key)
 
 
 # 模块级单例：整个应用共用这一个配置对象（import 时即读取 .env 并校验）。

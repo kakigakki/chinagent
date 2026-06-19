@@ -20,6 +20,7 @@ dependencies = [
     "anthropic>=0.40",
     "instructor>=1.10",       # 结构化输出：传 Pydantic 模型即可，跨供应商统一
     "pydantic-settings>=2.0", # 配置：用一个 Settings 类集中管理 env，替代散落的 os.getenv
+    "langfuse>=4.9.0",
 ]
 
 # 这是一个「应用」而非要发布的「库」，所以不要让 uv 把项目本身当包来构建/安装，
