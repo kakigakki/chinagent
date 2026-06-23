@@ -15,7 +15,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND="$ROOT/backend"
 FRONTEND="$ROOT/frontend"
 BACK_HOST="127.0.0.1"; BACK_PORT="8000"
-FRONT_HOST="127.0.0.1"; FRONT_PORT="5173"
+FRONT_HOST="127.0.0.1"; FRONT_PORT="5180"   # 与 frontend/vite.config.ts 的 server.port 保持一致
 BACK_URL="http://$BACK_HOST:$BACK_PORT"
 FRONT_URL="http://$FRONT_HOST:$FRONT_PORT"
 BACK_LOG="$ROOT/.dev-backend.log"
@@ -104,7 +104,7 @@ wait_ready "前端" "$FRONT_PID" grep -Eq 'ready in|Local:' "$FRONT_LOG"
 
 # 用 vite 实际打印的地址（含它真正用的端口，万一 5173 被占自动 +1 也能跟上）。
 FRONT_URL="$(grep -oE 'http://(localhost|127\.0\.0\.1):[0-9]+' "$FRONT_LOG" | head -1)"
-FRONT_URL="${FRONT_URL:-http://localhost:5173}"
+FRONT_URL="${FRONT_URL:-http://localhost:5180}"
 
 # ── 打开浏览器 ────────────────────────────────────────────────────
 if command -v open >/dev/null 2>&1; then
