@@ -2,3 +2,6 @@
 __pycache__/
 *.pyc
 .env
+
+# SQLite (M2.5)
+*.db

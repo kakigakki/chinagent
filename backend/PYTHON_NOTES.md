@@ -407,6 +407,56 @@ app = FastAPI(lifespan=lifespan)
 
 ---
 
+## ㉖ SQLModel 表模型（table=True / Field / 主键 / 索引 / 外键）
+
+```python
+from datetime import UTC, datetime
+from sqlmodel import Field, SQLModel
+
+class StoredError(SQLModel, table=True):       # table=True → 映射成数据库一张表
+    __tablename__ = "error_records"            # 表名（不写则默认 = 小写类名）
+
+    id: int | None = Field(default=None, primary_key=True)   # 自增主键（None=交给数据库分配）
+    user_id: str = Field(index=True, foreign_key="users.id") # 建索引 + 外键
+    type: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+```
+
+- SQLModel = **Pydantic + SQLAlchemy 合体**：声明像 Pydantic（类型注解即字段），但 `table=True` 的类会映射成数据库表。你已有的 Pydantic 知识基本直接复用。
+- `Field(...)` 来自 sqlmodel（不是 pydantic 的 Field）：除了默认值，还能配 `primary_key` / `index` / `foreign_key` 等**数据库**层面的元信息。
+- `id: int | None = Field(default=None, primary_key=True)`：自增主键的惯用写法——插入前是 None，数据库分配后回填。
+- `default_factory=lambda: datetime.now(UTC)`：每次新建行**调用一次**取当前时间（别用 `default=datetime.now()`，那只在定义时算一次）。
+- ⚠️ 类型检查小坑：`__tablename__ = "xxx"` 会被 SQLAlchemy 标成 `declared_attr` 类型，pyright 报红，加 `# type: ignore[assignment]` 即可（运行期接受字符串）。
+- 和 `schemas/`（API DTO）的关系：DTO 管"对外/对 LLM 的形状 + 校验"，表模型管"库里一行长啥样"。分开，别混。
+- ≈ TypeORM / Prisma 的 entity/model，但用 Python 类型注解声明。
+
+---
+
+## ㉗ SQLModel 增删查（Session / add / commit / select / col）
+
+```python
+from sqlmodel import Session, col, select
+
+with Session(engine) as session:           # 一个 Session = 一段"工作单元"
+    session.add(StoredError(...))           # 暂存（还没真正写库）
+    session.commit()                        # 提交事务，真正落库
+
+    obj = session.get(StoredError, 1)       # 按主键查（命中返回对象，没有返回 None）
+
+    stmt = (select(StoredError)             # SQLAlchemy 2.x / SQLModel 的查询写法
+            .where(StoredError.user_id == "u1")
+            .order_by(col(StoredError.created_at).desc()))
+    rows = list(session.exec(stmt).all())   # 执行并取全部
+```
+
+- `Session` 是"和数据库对话的一次会话"。本项目用 `get_session()`（FastAPI 依赖）给每个请求开一个、用完自动关。
+- 写：`add()` 暂存 →`commit()` 落库（事务）。读：`get()`（按主键）或 `select().where().order_by()` → `session.exec(stmt).all()`。
+- `col(Model.field)`：把字段包成"列对象"，让 `.desc()`/`.in_()` 这类**列方法**有正确类型（不写也能跑，但类型检查会抱怨）。
+- `where(Model.field == x)`：这里的 `==` 不是比较布尔，而是被 SQLAlchemy 重载成"生成 SQL 条件"——别奇怪。
+- ≈ TypeORM 的 `repository.find({ where, order })`，或 Prisma 的 `findMany`，只是更贴近 SQL。
+
+---
+
 ## 附：Python 用「缩进」表示代码块
 
 Python 没有 `{}`，靠**缩进**（统一 4 个空格）划分代码块。冒号 `:` 后面那段缩进就是块体。缩进不一致会直接报错（`IndentationError`）。这是和 JS 最显眼的区别之一。

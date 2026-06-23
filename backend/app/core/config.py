@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     langfuse_host: str | None = None  # ↔ LANGFUSE_HOST
     langfuse_base_url: str | None = None  # ↔ LANGFUSE_BASE_URL（等价别名）
 
+    # 数据库（M2.5）。SQLite，零运维；文件落在后端工作目录下。sqlite:/// 后跟相对路径。
+    database_url: str = "sqlite:///./chinagent.db"  # ↔ DATABASE_URL
+
     # @property：把方法当属性用（settings.provider 而不是 settings.provider()）。📘[手册:㉑]
     @property
     def provider(self) -> str:

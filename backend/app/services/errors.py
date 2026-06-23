@@ -13,15 +13,16 @@ from app.prompts import ERROR_DETECT_PROMPT
 from app.schemas.error import ErrorList
 
 
-def detect_errors(messages: list[dict]) -> ErrorList:
+def detect_errors(messages: list[dict], user_id: str | None = None) -> ErrorList:
     """对 messages（含最近一条用户发言）做错误识别，返回经过校验的 ErrorList。
 
     直接把 ErrorList 这个 Pydantic 类当成"想要的输出形状"交给 complete_structured()，
     instructor 负责生成 schema、解析、Pydantic 校验、失败重试。
+    user_id 仅用于把这次调用归到对应用户的 Langfuse trace（可选）。
 
     出错兜底：识别只是"锦上添花"，任何异常都不该让主流程崩，所以兜底成空列表。📘[手册:⑬]
     """
     try:
-        return complete_structured(messages, ERROR_DETECT_PROMPT, ErrorList)
+        return complete_structured(messages, ERROR_DETECT_PROMPT, ErrorList, user_id=user_id)
     except Exception:
         return ErrorList(errors=[])

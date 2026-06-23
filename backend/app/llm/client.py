@@ -33,7 +33,7 @@ _instructor_anthropic = None
 
 
 # ── OpenAI 流式实现（走 Langfuse 官方 drop-in）────────────────────────
-def _stream_openai(messages: list[dict], system: str):
+def _stream_openai(messages: list[dict], system: str, user_id: str | None = None):
     """OpenAI 流式：system 提示放进 messages 数组（role=system）。"""
     global _openai_client
     # 开了 tracing 就用 langfuse 的 drop-in（自动把这次调用记成 generation）；否则用裸 OpenAI。
@@ -53,6 +53,9 @@ def _stream_openai(messages: list[dict], system: str):
         # 流式默认不回传 token 用量，必须显式要；name 是给 Langfuse 这条 trace 起的名字。
         extra["stream_options"] = {"include_usage": True}
         extra["name"] = "chat-response"
+        if user_id:
+            # 把这条 trace 归到对应用户（dashboard 可按用户筛选/算成本）。
+            extra["metadata"] = {"langfuse_user_id": user_id}
     stream = _openai_client.chat.completions.create(
         model=settings.model,
         messages=full_messages,
@@ -98,17 +101,19 @@ def _stream_anthropic(messages: list[dict], system: str):
         gen.update(output="".join(chunks))
 
 
-def stream_reply(messages: list[dict], system: str | None = None):
+def stream_reply(messages: list[dict], system: str | None = None, user_id: str | None = None):
     """把对话历史发给 LLM，逐段 yield 回复文本（生成器）。供应商由配置决定。
 
     system 不传就用默认导师人格；M1 场景会传入「场景版系统提示词」。
+    user_id 用于把 trace 归到对应用户（目前仅 OpenAI drop-in 路径生效）。
     tracing 各自在两个实现里处理（OpenAI 自动 / Anthropic 手写），这里只管按供应商分发。
     """
     system = system or TUTOR_SYSTEM_PROMPT  # `a or b`：None 时退回默认 📘[手册:⑩]
     if settings.provider == "anthropic":
+        # 注：user_id 暂未挂到 Anthropic 的 trace（次要供应商，v4 设 trace user_id 较绕，后补）。
         yield from _stream_anthropic(messages, system)  # 原样转发一串文本 📘[手册:④]
     else:
-        yield from _stream_openai(messages, system)
+        yield from _stream_openai(messages, system, user_id)
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -158,8 +163,12 @@ def complete_structured(
     system: str,
     response_model: type[_TModel],
     max_retries: int = 2,
+    user_id: str | None = None,
 ) -> _TModel:
-    """非流式：让 LLM 返回一个 response_model（Pydantic 类）的实例。供应商无关。"""
+    """非流式：让 LLM 返回一个 response_model（Pydantic 类）的实例。供应商无关。
+
+    user_id 用于把 trace 归到对应用户（目前仅 OpenAI drop-in 路径生效）。
+    """
     full_messages = [{"role": "system", "content": system}, *messages]
     # 限制输出长度的参数名两家不同：Anthropic 用 max_tokens；新一代 OpenAI 用
     # max_completion_tokens。标成 dict[str, Any] 是为了下面 **展开时不被 pyright 误判。📘[手册:⑱]
@@ -186,9 +195,13 @@ def complete_structured(
             gen.update(output=result.model_dump(), usage_details=usage_from_completion(completion))
             return result
 
-    # OpenAI：instructor 套在 drop-in 上，调用自动进 Langfuse；tracing 开时给 trace 起个名。
+    # OpenAI：instructor 套在 drop-in 上，调用自动进 Langfuse；tracing 开时给 trace 起个名 + 归属用户。
     client = _get_instructor_openai()
-    extra: dict[str, Any] = {"name": "error-detection"} if tracing_on else {}
+    extra: dict[str, Any] = {}
+    if tracing_on:
+        extra["name"] = "error-detection"
+        if user_id:
+            extra["metadata"] = {"langfuse_user_id": user_id}
     return client.chat.completions.create(
         model=settings.detect_model,
         messages=full_messages,

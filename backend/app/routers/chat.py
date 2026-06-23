@@ -9,10 +9,11 @@ app.include_router(...) 挂上去。这样 main.py 只负责"装配"，路由按
 
 import json
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
 from app.llm import stream_reply
+from app.routers.deps import get_user_id
 from app.schemas.chat import ChatRequest
 from app.services.scripts import build_script_system_prompt, get_script
 
@@ -20,7 +21,7 @@ router = APIRouter()
 
 
 @router.post("/chat/stream")
-def chat_stream(req: ChatRequest):
+def chat_stream(req: ChatRequest, user_id: str = Depends(get_user_id)):
     msgs = [{"role": m.role, "content": m.content} for m in req.messages]  # 📘[手册:⑦]
 
     # 带了 script_id 且能查到脚本 → 用「场景版」系统提示词；否则 None（= 自由聊天）。
@@ -31,7 +32,7 @@ def chat_stream(req: ChatRequest):
             system = build_script_system_prompt(script)
 
     def event_generator():  # 生成器：逐条产出 SSE 文本行 📘[手册:④]
-        for text in stream_reply(msgs, system):
+        for text in stream_reply(msgs, system, user_id):
             # SSE 格式：每条「data: <内容>」+ 空行；ensure_ascii=False 保留中文。📘[手册:③]
             yield f"data: {json.dumps({'text': text}, ensure_ascii=False)}\n\n"
         yield "data: [DONE]\n\n"  # 结束标记

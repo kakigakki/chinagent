@@ -12,14 +12,16 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.db import init_db
 from app.llm import flush
 from app.routers import chat, errors, scripts
 
 
 # lifespan：FastAPI 管理「启动 / 关闭」生命周期的现代写法（取代旧的 @app.on_event）。
-# yield 前是启动逻辑、yield 后是关闭逻辑——这里在关闭时把 Langfuse 缓冲的 trace 发完。📘[手册:㉕]
+# yield 前是启动逻辑（建数据库表）、yield 后是关闭逻辑（把 Langfuse 缓冲的 trace 发完）。📘[手册:㉕]
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    init_db()  # 首次启动建表（M2.5）
     yield
     flush()
 

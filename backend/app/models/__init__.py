@@ -1,0 +1,8 @@
+"""数据库表模型的出口。
+
+import 本包即触发所有表模型定义（登记进 SQLModel.metadata，供 init_db 建表）。
+"""
+
+from app.models.error import StoredError, User
+
+__all__ = ["StoredError", "User"]
