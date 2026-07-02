@@ -1,0 +1,32 @@
+{
+  "id": "m3-error-memory-engine",
+  "name": "m3-error-memory-engine",
+  "title": "M3 错误记忆引擎（Error Memory Engine）",
+  "description": "把 M2.5 的错误持久化升级成会记忆、会择时复现强化的引擎。按 ROADMAP 拆成 5 步(M3-a~e)。设计源: docs/prd-error-memory-engine.md",
+  "status": "in_progress",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P1",
+  "creator": "kaki",
+  "assignee": "kaki",
+  "createdAt": "2026-07-02",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "07-02-m3a-dedup-occurrence",
+    "07-02-m3b-srs-scheduler",
+    "07-02-m3c-retrieval-injection",
+    "07-02-m3d-grade-writeback",
+    "07-02-m3e-weakness-dashboard"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}
