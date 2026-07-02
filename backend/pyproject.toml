@@ -47,3 +47,13 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Header", "fastapi.Query"]
 
 [tool.ruff.format]
 quote-style = "double"
+
+# ── pytest：从 backend/ 跑 `uv run pytest`。pythonpath="." 让测试能 import app.* ──
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]

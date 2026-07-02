@@ -1,0 +1,85 @@
+"""SRS 间隔重复调度器（M3-b）：决定"一个错误点下次什么时候再考"。
+
+SRS = Spaced Repetition System（间隔重复）。核心直觉：
+- 答对了 → 这个点比较稳，**拉长**下次复习间隔（1 天 → 2 天 → 4 天 …），慢慢"放生"。
+- 答错了 → 还没掌握，**缩短**间隔（很快再考），并把"间隔系数"调小，让它后面也复习得更勤。
+
+本模块是**纯函数**：只接收当前状态 + 这次答对没（+ 当前时间），算出新状态返回，
+不碰数据库、不读全局时钟。好处是**极易单测**（给定输入必得固定输出）——见 tests/test_srs.py。
+把"怎么存"留给 services/error_store.py、"什么时候调"留给对话流程（M3-c/M3-d）。
+
+算法是简化版 SM-2（Anki 等用的经典算法）。传统 SM-2 按 0–5 打分；我们的对话场景只有
+"这次又犯没犯"这一个二元信号，所以简化成 correct: bool。参数都集中在下面，将来 M4 可按评估调。
+
+📘 本文件涉及的难语法：㉘ @dataclass / ㉙ datetime + timedelta（时间运算）—— 详见 PYTHON_NOTES.md
+"""
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Literal
+
+# 掌握度三态：待复习 → 巩固中 → 已掌握（对应 PRD §7 mastery_state）。
+MasteryState = Literal["to_review", "learning", "mastered"]
+
+# ── SRS 参数（"旋钮"，集中放这里便于将来按 M4 评估调） ────────────────────
+EASE_DEFAULT = 2.0  # 初始间隔系数：答对一次，下次间隔大约 ×2
+EASE_MIN = 1.3  # 系数下限（SM-2 经典值）：再难也不至于无限频繁
+EASE_BONUS = 0.15  # 答对：系数 +0.15（越答对越往后拉）
+EASE_PENALTY = 0.20  # 答错：系数 -0.20（越答错越勤复习）
+FIRST_INTERVAL_DAYS = 1.0  # 首次答对后的间隔（1 天）
+LAPSE_INTERVAL_DAYS = 0.5  # 答错后重置到的短间隔（半天后再考）
+MASTERED_THRESHOLD_DAYS = 21.0  # 间隔拉到 ≥21 天，视为"已掌握"
+
+
+@dataclass
+class SrsState:
+    """一个错误点的 SRS 状态快照。和 StoredError 上的同名字段一一对应。
+
+    @dataclass 自动生成 __init__/__repr__/__eq__ 等样板——只需声明字段。📘[手册:㉘]
+    单独抽成 dataclass（而不是直接收发 StoredError）是为了让调度逻辑**不依赖数据库模型**，
+    纯粹好测。调用方负责在 StoredError 和它之间搬字段。
+    """
+
+    mastery_state: MasteryState
+    ease_factor: float
+    interval_days: float
+    next_review_at: datetime
+
+
+def initial_state(now: datetime) -> SrsState:
+    """新发现的错误点的初始 SRS 状态：待复习，且**立刻到期**（next_review_at = now），
+    这样它会被 M3-c 的"取到期复习项"第一时间捞到、尽快考一次。"""
+    return SrsState(
+        mastery_state="to_review",
+        ease_factor=EASE_DEFAULT,
+        interval_days=0.0,
+        next_review_at=now,
+    )
+
+
+def schedule(state: SrsState, correct: bool, now: datetime) -> SrsState:
+    """根据"这次答对没"算出新的 SRS 状态。纯函数：同样的输入永远得同样的输出。
+
+    - correct=True（这轮没再犯这个点）：拉长间隔、系数 +bonus、掌握度前进。
+    - correct=False（又犯了）：重置成短间隔、系数 -penalty、退回"待复习"。
+    """
+    if correct:
+        # 系数随每次答对略增（无上限），下次间隔拉得更长。
+        ease = state.ease_factor + EASE_BONUS
+        # 首次（之前 interval 还是 0）从 1 天起步；之后每次 ×ease。
+        interval = FIRST_INTERVAL_DAYS if state.interval_days <= 0 else state.interval_days * ease
+        # 间隔足够长就算"已掌握"，否则是"巩固中"。
+        mastery: MasteryState = "mastered" if interval >= MASTERED_THRESHOLD_DAYS else "learning"
+    else:
+        # 答错：系数下调但不低于下限；间隔重置成半天；退回待复习。
+        ease = max(EASE_MIN, state.ease_factor - EASE_PENALTY)
+        interval = LAPSE_INTERVAL_DAYS
+        mastery = "to_review"
+
+    # timedelta(days=...) 支持小数（0.5 天 = 12 小时）。datetime + timedelta = 新的时间点。📘[手册:㉙]
+    return SrsState(
+        mastery_state=mastery,
+        ease_factor=ease,
+        interval_days=interval,
+        next_review_at=now + timedelta(days=interval),
+    )

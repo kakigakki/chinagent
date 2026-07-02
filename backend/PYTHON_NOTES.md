@@ -457,6 +457,49 @@ with Session(engine) as session:           # 一个 Session = 一段"工作单�
 
 ---
 
+## ㉘ @dataclass（数据类：少写样板）
+
+```python
+from dataclasses import dataclass
+
+@dataclass
+class SrsState:
+    mastery_state: str
+    ease_factor: float
+    interval_days: float
+    next_review_at: datetime
+
+s = SrsState("to_review", 2.0, 0.0, now)   # 自动有了 __init__
+print(s)                                    # 自动有了好看的 __repr__（SrsState(mastery_state=...)）
+s == SrsState("to_review", 2.0, 0.0, now)   # 自动有了按字段逐个比较的 __eq__
+```
+
+- 只声明字段，`@dataclass` 就自动生成 `__init__` / `__repr__` / `__eq__` 等样板。
+- ≈ TS 里只放属性的 class（外加自动构造器），但连构造器都不用自己写。
+- 和 Pydantic 模型的区别：dataclass 是标准库、**不做校验/类型转换**；Pydantic 会校验。
+  纯算法的"值对象/状态快照"用 dataclass 就够（如 `srs.SrsState`）；收发外部数据才用 Pydantic。
+
+---
+
+## ㉙ datetime + timedelta（时间点 / 时间差运算）
+
+```python
+from datetime import UTC, datetime, timedelta
+
+now = datetime.now(UTC)              # 当前时刻（带时区，UTC）
+later = now + timedelta(days=1.5)    # 时间点 + 时间长度 = 新时间点（1.5 天 = 36 小时）
+delta = later - now                  # 时间点 - 时间点 = 时间长度（timedelta）
+delta.total_seconds()                # 折算成秒
+later > now                          # 时间点可直接比较大小
+```
+
+- `datetime` = 某个"时间点"；`timedelta` = 一段"时间长度"。点±长度=点，点−点=长度。
+- `timedelta(days=...)` 接受小数（`days=0.5` 即半天）；也有 `hours= / minutes= / seconds=`。
+- 带时区（`datetime.now(UTC)`）和不带时区的不能混用比较——本项目统一用 UTC。
+- ≈ JS 的 `Date` + 毫秒运算，但 `timedelta` 比"手算毫秒"可读得多。
+
+---
+
 ## 附：Python 用「缩进」表示代码块
 
 Python 没有 `{}`，靠**缩进**（统一 4 个空格）划分代码块。冒号 `:` 后面那段缩进就是块体。缩进不一致会直接报错（`IndentationError`）。这是和 JS 最显眼的区别之一。

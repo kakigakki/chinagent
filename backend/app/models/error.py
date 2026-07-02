@@ -26,7 +26,13 @@ class User(SQLModel, table=True):
 
 
 class StoredError(SQLModel, table=True):
-    """落库的一条错误记录。M2.5 只存"识别出来的错误"；去重 / occurrence_count / SRS 留给 M3。"""
+    """落库的一条错误记录。
+
+    M2.5 只是"流水账"：每犯一次插一行。M3-a 起改成**按错误点聚合**：同一个错误点
+    （type + 归一化的"正确说法"，见 services/error_store.py 的 dedup_key）反复犯，不再插新行，
+    而是累计 occurrence_count、刷新 last_seen_at——这就是"区分首犯 vs 复犯"的地基。
+    SRS 字段（mastery_state / next_review_at / ease_factor）留给 M3-b。
+    """
 
     __tablename__ = "error_records"  # type: ignore[assignment]
 
@@ -34,7 +40,21 @@ class StoredError(SQLModel, table=True):
     user_id: str = Field(index=True, foreign_key="users.id")  # 按用户查 → 建索引
     # type 的 Literal 约束在 API 层（schemas.ErrorRecord）已强制，库里存成普通字符串即可。
     type: str
-    original: str
+    original: str  # 最近一次犯这个错时的原话（复犯会更新成最新那句）
     correction: str
     explanation: str
-    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC), index=True)
+    # 去重键：归一化的 "type|correction"。同一用户下用它判断"是不是同一个错误点"。
+    # 建索引——每轮 detect 都要按 (user_id, dedup_key) 查一次，索引让这个查找快。
+    dedup_key: str = Field(index=True)
+    occurrence_count: int = Field(default=1)  # 犯了几次（首犯=1，复犯每次 +1）
+    first_seen_at: datetime = Field(default_factory=lambda: datetime.now(UTC))  # 首次犯错时间
+    # 最近一次犯错时间：复犯时刷新。列表按它倒序（最近犯的排前面）。
+    last_seen_at: datetime = Field(default_factory=lambda: datetime.now(UTC), index=True)
+
+    # ── SRS（间隔重复）状态（M3-b）。调度逻辑在 services/srs.py，这里只是它的"落库形态"。──
+    # 默认值 = 新错误点的初始状态（对应 srs.initial_state）：待复习、系数 2.0、立刻到期。
+    mastery_state: str = Field(default="to_review")  # to_review | learning | mastered
+    ease_factor: float = Field(default=2.0)  # 间隔系数（= srs.EASE_DEFAULT）
+    interval_days: float = Field(default=0.0)  # 当前复习间隔（天）；0 = 还没排过
+    # 下次该复习的时间。M3-c 要按 "next_review_at <= now" 捞到期项 → 建索引。
+    next_review_at: datetime = Field(default_factory=lambda: datetime.now(UTC), index=True)
