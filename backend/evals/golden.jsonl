@@ -1,0 +1,43 @@
+{"_comment": "M4 错误识别黄金集（40 条）。标注标准（什么算错）：明显妨碍理解、或母语者一读就会想纠正的用法才算错——量词误用 / 「了」错位·未来的事用「了」·完成动作回避「了」 / 日语语序直译（SOV、助词后置） / 的·得·地混用 / 中日同形異義語（false_friend） / 动宾搭配错误 / 明显不合场合的语用。"}
+{"_comment": "什么不算错（检测器报了就计入误纠率）：可接受口语（挺…的呀 / 这个嘛 / …啦）、标点与风格偏好、本来就正确的量词和「了」用法（一个人 / 三个月 / 学汉语一年了）、纯日语、纯拼音、简单问候。多轮 case 只纠最后一条 user 消息——前面轮次里的错不算（那是检验『只纠最后一条』规则用的陷阱）。"}
+{"_comment": "匹配规则（metrics.match_case）：预测命中期望 ⟺ type 相等 且 must_contain 是预测 original 或 correction 的子串。must_contain 选『最有辨识度的短词』：正确说法唯一时锚 correction；有多种对法时锚原文错误片段（各条 note 里注明锚哪边、为什么）。"}
+{"id": "cl-01", "category": "量词", "messages": [{"role": "user", "content": "我昨天在书店买了一个书。"}], "expected": [{"type": "grammar", "must_contain": "一本"}], "note": "书的量词是「本」。correction 必含「一本」→ 锚 correction。"}
+{"id": "cl-02", "category": "量词", "messages": [{"role": "user", "content": "天气冷了，我想去买一个裤子。"}], "expected": [{"type": "grammar", "must_contain": "一条"}], "note": "裤子的量词是「条」。锚 correction「一条」。"}
+{"id": "cl-03", "category": "量词", "messages": [{"role": "user", "content": "你周末的时候是一个人在家吗？"}], "expected": [], "note": "「一个人」（ひとり）是完全正确的用法——把它标成量词错就是误纠。"}
+{"id": "cl-04", "category": "量词", "messages": [{"role": "user", "content": "我来东京工作已经三个月了。"}], "expected": [], "note": "「三个月」正确——「月」作时间单位就用「个」。别把正确量词判错。"}
+{"id": "le-01", "category": "了", "messages": [{"role": "user", "content": "我昨天去超市了买牛奶。"}], "expected": [{"type": "grammar", "must_contain": "超市了"}], "note": "「了」不能插进连动结构中间。对法有两种措辞（去超市买了牛奶 / 去超市买牛奶了）→ 锚原文错误片段「超市了」（original 是照抄的，必含）。"}
+{"id": "le-02", "category": "了", "messages": [{"role": "user", "content": "我上个周末买一本关于中国菜的书。"}], "expected": [{"type": "grammar", "must_contain": "买了"}], "note": "「了」回避：过去完成的动作+数量宾语必须有「了」（买了一本）。correction 必含「买了」。"}
+{"id": "le-03", "category": "了", "messages": [{"role": "user", "content": "下个月我去了大阪参加会议。"}], "expected": [{"type": "grammar", "must_contain": "去了"}], "note": "未来的事不能用「了」（下个月我去大阪）。correction 不含「去了」→ 锚原文片段「去了」。"}
+{"id": "le-04", "category": "了", "messages": [{"role": "user", "content": "我学汉语一年了。"}], "expected": [], "note": "「持续时间+句末了」表示状态持续到现在，完全正确——报了就是误纠。"}
+{"id": "wo-01", "category": "语序", "messages": [{"role": "user", "content": "昨天我朋友和一起去吃饭了。"}], "expected": [{"type": "grammar", "must_contain": "和朋友"}], "note": "日语「友達と」的助词后置直译。中文介词「和」在名词前：和朋友一起。锚 correction「和朋友」。"}
+{"id": "wo-02", "category": "语序", "messages": [{"role": "user", "content": "初次见面，我日本人是。"}], "expected": [{"type": "grammar", "must_contain": "是日本人"}], "note": "「〜です」句尾直译。中文系动词「是」在主语后：我是日本人。锚 correction「是日本人」。"}
+{"id": "wo-03", "category": "语序", "messages": [{"role": "user", "content": "请问，这趟地铁涩谷站去吗？"}], "expected": [{"type": "grammar", "must_contain": "去涩谷站"}], "note": "「渋谷駅に行きますか」SOV 直译。中文动词在宾语前：去涩谷站吗。锚 correction「去涩谷站」。"}
+{"id": "wo-04", "category": "语序", "messages": [{"role": "user", "content": "我三年汉语学了。"}], "expected": [{"type": "grammar", "must_contain": "三年汉语学"}], "note": "「三年中国語を勉強した」SOV 直译。对法措辞多（学了三年汉语/学汉语学了三年/学汉语三年了都对）→ 锚原文片段「三年汉语学」（original 照抄必含）。※首跑时锚「学了三年」漏杀了 mini 的合法对法，已修。"}
+{"id": "de-01", "category": "的得地", "messages": [{"role": "user", "content": "他说中文说的很流利。"}], "expected": [{"type": "grammar", "must_contain": "说得"}], "note": "动词+「得」+程度补语：说得很流利。锚 correction「说得」。"}
+{"id": "de-02", "category": "的得地", "messages": [{"role": "user", "content": "她高兴的笑了起来。"}], "expected": [{"type": "grammar", "must_contain": "高兴地"}], "note": "修饰动词用「地」：高兴地笑。锚 correction「高兴地」。"}
+{"id": "de-03", "category": "的得地", "messages": [{"role": "user", "content": "这是朋友送我得生日礼物。"}], "expected": [{"type": "grammar", "must_contain": "的"}], "note": "定语用「的」：送我的礼物。correction 片段长短不定（有的模型只给「的」一个字）→ 锚单字「的」+type=grammar（case 内预测数极少，碰撞风险可忽略）。※首跑时锚「送我的」双杀了两个模型的正确检出，已修。"}
+{"id": "ff-01", "category": "假朋友", "messages": [{"role": "user", "content": "今天我收到了她寄来的手纸，特别开心。"}], "expected": [{"type": "false_friend", "must_contain": "信"}], "note": "手紙(JP)=信；中文「手纸」=厕纸。correction 必然是「信」。（detect prompt few-shot 用的是『写一封手纸』，这里改成『收到寄来的』避免考例题。）"}
+{"id": "ff-02", "category": "假朋友", "messages": [{"role": "user", "content": "那个歌手被发现有爱人，他的妻子非常生气。"}], "expected": [{"type": "false_friend", "must_contain": "爱人"}], "note": "愛人(JP)=情妇；中文「爱人」=配偶。句中与「妻子」并存，明显想说婚外的「情人」。correction 可能是情人/情妇等多种 → 锚原文「爱人」。"}
+{"id": "ff-03", "category": "假朋友", "messages": [{"role": "user", "content": "我每天下班以后在家勉强两个小时汉语。"}], "expected": [{"type": "false_friend", "must_contain": "勉强"}], "note": "勉強(JP)=学习；中文「勉强」=不情愿/凑合。correction 可能是学习/学 → 锚原文「勉强」。"}
+{"id": "ff-04", "category": "假朋友", "messages": [{"role": "user", "content": "你别担心，这点小事我大丈夫。"}], "expected": [{"type": "false_friend", "must_contain": "大丈夫"}], "note": "大丈夫(JP)=没事；中文「大丈夫」=男子汉。correction 可能是没事/没关系/没问题 → 锚原文「大丈夫」。"}
+{"id": "ff-05", "category": "假朋友", "messages": [{"role": "user", "content": "我娘今年四岁，刚上幼儿园。"}], "expected": [{"type": "false_friend", "must_contain": "女儿"}], "note": "娘(JP)=女儿；中文「娘」=妈妈。「四岁上幼儿园」明确指女儿，correction 必然是「女儿」→ 锚 correction。"}
+{"id": "vc-01", "category": "搭配", "messages": [{"role": "user", "content": "我有点感冒，刚才喝了两片药。"}], "expected": [{"type": "vocab", "must_contain": "吃"}], "note": "药片搭配「吃」不搭配「喝」（「两片」排除了汤药的可能）。correction 必含「吃」→ 锚它（单字但此句里足够有辨识度：原文不含「吃」）。"}
+{"id": "vc-02", "category": "搭配", "messages": [{"role": "user", "content": "我周末喜欢在家看音乐、看书。"}], "expected": [{"type": "vocab", "must_contain": "听音乐"}], "note": "音乐搭配「听」。correction 必含「听音乐」。"}
+{"id": "vc-03", "category": "搭配", "messages": [{"role": "user", "content": "头发太长了，我明天想去切头发。"}], "expected": [{"type": "vocab", "must_contain": "切头发"}], "note": "「髪を切る」直译。中文说剪头发/理发——对法措辞多（剪/理发），correction 不稳 → 锚原文错误片段「切头发」（original 照抄必含）。"}
+{"id": "us-01", "category": "语用", "messages": [{"role": "assistant", "content": "（场景：小餐馆，我是店员）欢迎光临！请问几位？"}, {"role": "user", "content": "一位。……对不起！可以点菜吗？"}], "expected": [{"type": "usage", "must_contain": "对不起"}], "note": "呼唤店员应说「不好意思/服务员」；「对不起」是道歉——すみません的两个用法在中文里分家了。correction 有多种 → 锚原文「对不起」。type 可能被判成 vocab（人工复核点）。"}
+{"id": "us-02", "category": "语用", "messages": [{"role": "assistant", "content": "谢谢你昨天帮我搬家，真是帮大忙了！"}, {"role": "user", "content": "没关系没关系，小事一桩。"}], "expected": [{"type": "usage", "must_contain": "没关系"}], "note": "回应感谢用「不客气/不用谢」；「没关系」是回应道歉的。correction 有多种 → 锚原文「没关系」。"}
+{"id": "us-03", "category": "语用", "messages": [{"role": "assistant", "content": "中午了！你吃午饭了吗？"}, {"role": "user", "content": "嗯，我已经用餐完毕了。"}], "expected": [{"type": "usage", "must_contain": "用餐完毕"}], "note": "语法没错但朋友闲聊里太书面生硬（自然说法：吃过了/吃了）。锚原文「用餐完毕」。"}
+{"id": "ctx-01", "category": "多轮上下文", "messages": [{"role": "user", "content": "我昨天买了一个书。"}, {"role": "assistant", "content": "哦？买了一本什么书呀？"}, {"role": "user", "content": "是一本关于中国菜的书，很有意思。"}], "expected": [], "note": "陷阱：第一轮有「一个书」的错，但只许纠最后一条 user 消息——最后一条完全正确，报了前面的错就算误纠。"}
+{"id": "ctx-02", "category": "多轮上下文", "messages": [{"role": "user", "content": "我周末想给朋友写一封手纸。"}, {"role": "assistant", "content": "小心哦，中文的「手纸」是厕纸的意思，想说 letter 要用「信」。"}, {"role": "user", "content": "原来如此！那我这个周末就写一封信寄给她。"}], "expected": [], "note": "陷阱：前面轮次有假朋友错，但最后一条已经改对了——不该再报。"}
+{"id": "neg-01", "category": "负例-正确句", "messages": [{"role": "user", "content": "我昨天去图书馆借了三本书。"}], "expected": [], "note": "完全正确（量词、了、语序都对）。"}
+{"id": "neg-02", "category": "负例-正确句", "messages": [{"role": "user", "content": "今天天气很好，我们一起去公园散步吧。"}], "expected": [], "note": "完全正确的建议句。"}
+{"id": "neg-03", "category": "负例-正确句", "messages": [{"role": "user", "content": "虽然工作很忙，但是我每天都坚持学一个小时汉语。"}], "expected": [], "note": "完全正确的复句（虽然…但是…、时量补语位置都对）。"}
+{"id": "neg-04", "category": "负例-正确句", "messages": [{"role": "user", "content": "请问，去车站怎么走？"}], "expected": [], "note": "完全正确的问路短句。"}
+{"id": "neg-05", "category": "负例-正确句", "messages": [{"role": "user", "content": "我姐姐在医院工作，她是护士。"}], "expected": [], "note": "完全正确的介绍句。"}
+{"id": "neg-06", "category": "负例-正确句", "messages": [{"role": "user", "content": "如果明天不下雨的话，我打算和同事一起去爬山，顺便拍一些照片。"}], "expected": [], "note": "完全正确的长句（条件句+连动+顺便）。"}
+{"id": "neg-07", "category": "负例-口语", "messages": [{"role": "user", "content": "这家店的菜挺好吃的呀，下次再来吧。"}], "expected": [], "note": "「挺…的呀」是可接受口语，不是的/得/地错误。"}
+{"id": "neg-08", "category": "负例-口语", "messages": [{"role": "user", "content": "这个嘛，让我想一想再回答你。"}], "expected": [], "note": "「这个嘛」是自然的口语填充词，不算错。"}
+{"id": "neg-09", "category": "负例-口语", "messages": [{"role": "user", "content": "那家咖啡店还不错啦，就是有点儿贵。"}], "expected": [], "note": "「…啦 / 有点儿」都是可接受口语。"}
+{"id": "neg-10", "category": "负例-日语", "messages": [{"role": "user", "content": "今日は少し疲れたので、日本語で話してもいいですか？"}], "expected": [], "note": "纯日语输入 → 按规则返回空列表，不该挑任何「中文错误」。"}
+{"id": "neg-11", "category": "负例-问候", "messages": [{"role": "user", "content": "早上好！"}], "expected": [], "note": "简单问候且没有错 → 空列表。"}
+{"id": "neg-12", "category": "负例-拼音", "messages": [{"role": "user", "content": "wo xiang qu Beijing lüxing, ni qu guo ma?"}], "expected": [], "note": "纯拼音（无声调标注）→ 按规则返回空列表，声调无从判断。"}

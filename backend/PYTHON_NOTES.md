@@ -604,6 +604,59 @@ dto = StoredErrorOut.model_validate(row)   # 按同名**属性**逐个读值 + �
 
 ---
 
+## ㉞ argparse（标准库的命令行参数解析）
+
+```python
+import argparse
+
+parser = argparse.ArgumentParser(description="错误识别跑分")
+parser.add_argument("--model")                          # 可选的字符串参数
+parser.add_argument("--limit", type=int)                # 自动转成 int（转不了会报友好错误）
+parser.add_argument("--verbose", action="store_true")   # 开关：命令行里出现就是 True
+args = parser.parse_args()                              # 解析 sys.argv
+args.model / args.limit / args.verbose                  # 按参数名取值（没传 = None / False）
+```
+
+- 标准库自带的 CLI 参数解析器：声明参数 → `parse_args()` → 用属性取值。
+- `action="store_true"`：布尔开关的惯用写法（`--verbose` 不带值，出现即 True）。
+- 自动生成 `--help`（试试 `uv run python evals/run_detect.py --help`）；传了没声明的参数会直接报错退出。
+- ≈ Node 的 commander / yargs，但不用装任何东西。
+
+---
+
+## ㉟ typing.get_args（从 Literal 里把值取出来当运行时清单）
+
+```python
+from typing import Literal, get_args
+
+ErrorType = Literal["tone", "vocab", "false_friend", "grammar", "usage"]
+VALID_TYPES = set(get_args(ErrorType))   # {"tone", "vocab", ...} —— 普通的运行时集合
+```
+
+- `get_args(泛型别名)` 把类型参数取出来成元组：对 `Literal[...]` 就是那几个字面量值。
+- 妙处：让 Literal **既当类型注解、又当校验清单**——schemas 里加一个新 type，用它做 `in` 判断的代码自动跟上，不会出现"类型改了、清单忘改"的两份真相。
+- 之所以能这么干：Python 的类型对象**运行时还在**，可以反射；TS 的类型编译期就被擦除了，没有对应物（TS 里得反过来 `const arr = [...] as const` + `typeof arr[number]`）。
+
+---
+
+## ㊱ pathlib.Path（面向对象的路径操作）
+
+```python
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent     # 本文件所在目录（resolve()=转成绝对路径）
+p = HERE / "results" / "a.json"            # 「/」被重载成路径拼接（跨平台，自动用对分隔符）
+p.parent.mkdir(exist_ok=True)              # 建目录（已存在不报错）
+p.write_text("...", encoding="utf-8")      # 一行写文件（读用 read_text）
+p.relative_to(HERE)                        # 算相对路径
+```
+
+- `__file__` = 当前模块自己的文件路径。`Path(__file__).parent` 是"定位到脚本旁边的资源文件"的标准姿势——不依赖"从哪个目录启动"（cwd），黄金集/结果目录都这么找。
+- `Path` 对象取代 `os.path.join` 的字符串拼接；测试里的内置 fixture `tmp_path`（㉛）给的就是 Path。
+- ≈ Node 的 `path.join(__dirname, ...)` + `fs.writeFileSync` 合体成一个对象。
+
+---
+
 ## 附：Python 用「缩进」表示代码块
 
 Python 没有 `{}`，靠**缩进**（统一 4 个空格）划分代码块。冒号 `:` 后面那段缩进就是块体。缩进不一致会直接报错（`IndentationError`）。这是和 JS 最显眼的区别之一。

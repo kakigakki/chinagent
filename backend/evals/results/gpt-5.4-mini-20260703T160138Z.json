@@ -1,0 +1,115 @@
+{
+  "ran_at": "2026-07-03T16:01:38.776088+00:00",
+  "model": "gpt-5.4-mini",
+  "args": {
+    "limit": 2,
+    "detect_only": false,
+    "review_only": false
+  },
+  "detect": {
+    "n": 2,
+    "call_failures": 0,
+    "overall": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "by_type": {
+      "grammar": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "false_correction": {
+      "negatives": 0,
+      "flagged": 0,
+      "rate": 0.0
+    },
+    "cases": [
+      {
+        "id": "cl-01",
+        "category": "量词",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "grammar",
+            "original": "一个书",
+            "correction": "一本书",
+            "explanation": "『书』の量詞は『本』を使うので、『一个书』ではなく『一本书』と言います。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 3.222
+      },
+      {
+        "id": "cl-02",
+        "category": "量词",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "grammar",
+            "original": "买一个裤子",
+            "correction": "买一条裤子",
+            "explanation": "裤子は通常『条』で数えます。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.639
+      }
+    ]
+  },
+  "review": {
+    "n": 2,
+    "call_failures": 0,
+    "passed": 2,
+    "accuracy": 1.0,
+    "cases": [
+      {
+        "id": "rv-01",
+        "expected_outcome": "used_correctly",
+        "passed": true,
+        "reason": "used_correctly=True recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "used_correctly"
+          }
+        ],
+        "elapsed_s": 0.816
+      },
+      {
+        "id": "rv-02",
+        "expected_outcome": "used_correctly",
+        "passed": true,
+        "reason": "used_correctly=True recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "used_correctly"
+          }
+        ],
+        "elapsed_s": 0.724
+      }
+    ]
+  },
+  "usage": {
+    "calls": 4,
+    "usage_missing": 0,
+    "prompt_tokens": 5600,
+    "completion_tokens": 236,
+    "estimated_cost_usd": 0.005262,
+    "latency_p50_s": 1.639,
+    "latency_p95_s": 3.222
+  }
+}
