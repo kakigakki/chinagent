@@ -9,7 +9,7 @@ import { useChat } from '@/composables/useChat'
 import { useScripts } from '@/composables/useScripts'
 import type { Script } from '@/types'
 
-const { messages, input, isLoading, scriptId, errorsByIndex, send, startScript, exitScript } =
+const { messages, input, isLoading, error, scriptId, errorsByIndex, send, startScript, exitScript } =
   useChat()
 const { scripts, loading: scriptsLoading, error: scriptsError, load } = useScripts()
 
@@ -61,6 +61,14 @@ function onExit() {
         跟小梅说点什么吧，比如「你好，我想练习中文」——或点右上角「选择场景」开始引导练习。
       </template>
     </MessageList>
+
+    <!-- 对话错误横幅：SSE 中途出错 / 请求失败时显示；发起下一轮会自动清掉（runStream 里重置） -->
+    <div
+      v-if="error"
+      class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700"
+    >
+      ⚠️ {{ error }}
+    </div>
 
     <ChatInput v-model="input" :disabled="isLoading || pickerOpen" :loading="isLoading" @send="send" />
   </div>

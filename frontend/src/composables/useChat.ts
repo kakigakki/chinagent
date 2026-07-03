@@ -42,8 +42,11 @@ export function useChat() {
         },
       })
     } catch (e) {
-      error.value = e instanceof Error ? e.message : String(e)
-      messages.value[idx].content = `⚠️ 出错了：${error.value}\n（检查：后端起了吗？.env 里填 API Key 了吗？）`
+      // 请求整体失败（后端没起、网络断等）：同样只进独立 error 状态（App.vue 的错误横幅），
+      // **不写进 assistant 气泡**——以前写进气泡的报错文案会随下一轮历史回灌给 LLM。
+      error.value = `${e instanceof Error ? e.message : String(e)}（检查：后端起了吗？.env 里填 API Key 了吗？）`
+      // 一个字都没收到的空气泡没有存在意义，删掉（只删末尾这条，前面消息下标不受影响）。
+      if (messages.value[idx].content === '') messages.value.splice(idx, 1)
     } finally {
       isLoading.value = false
     }
