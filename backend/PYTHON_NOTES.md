@@ -582,6 +582,28 @@ app.dependency_overrides.clear()                            # 测完清掉，别
 
 ---
 
+## ㉝ Pydantic model_validate + from_attributes（从 ORM 行直接映射 DTO）
+
+```python
+from pydantic import BaseModel, ConfigDict
+
+class StoredErrorOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)   # 开启"按属性读值"模式
+    correction: str
+    occurrence_count: int
+
+row = session.get(StoredError, 1)          # 数据库行（ORM 对象，不是 dict）
+dto = StoredErrorOut.model_validate(row)   # 按同名**属性**逐个读值 + 校验，生成 DTO
+```
+
+- `model_validate(数据)`：Pydantic v2 的"解析入口"——把 dict（或开了 from_attributes 后的任意对象）变成一个**经过校验**的模型实例。≈ zod 的 `schema.parse(data)`。
+- 默认只接受 dict；`model_config = ConfigDict(from_attributes=True)` 后，还能接受"有同名属性的对象"（如 SQLModel/SQLAlchemy 的表行）——逐个 `getattr` 读出来再校验。
+- 用途：**表模型 → 对外 DTO** 的映射一行搞定，不用手写 `Out(a=row.a, b=row.b, ...)` 的搬运样板；DTO 里没声明的字段（id / user_id 等存储细节）自动被排除。
+- `model_config` 是 Pydantic v2 配置模型行为的挂载点（v1 时代是内嵌 `class Config:`）。
+- ≈ NestJS 的 `plainToInstance(Dto, entity, { excludeExtraneousValues: true })`，或手写 mapper 的自动化版。
+
+---
+
 ## 附：Python 用「缩进」表示代码块
 
 Python 没有 `{}`，靠**缩进**（统一 4 个空格）划分代码块。冒号 `:` 后面那段缩进就是块体。缩进不一致会直接报错（`IndentationError`）。这是和 JS 最显眼的区别之一。

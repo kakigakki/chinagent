@@ -1,4 +1,11 @@
-"""错误识别器专用 system prompt（M2，配合 structured output 使用）。"""
+"""错误识别器专用 system prompt（M2，配合 structured output 使用）。
+
+M3-d 起识别器多了一个顺带任务：给它一份该用户「到期该复习」的错误点清单，
+让它判定最后一条用户消息有没有**正确用上**清单里的点（答对 → SRS 升级）。
+清单为空时用原 prompt 原文，不给小模型加任何多余负担——组装逻辑见 build_detect_prompt()。
+"""
+
+from app.models.error import StoredError
 
 ERROR_DETECT_PROMPT = """\
 你是一个面向「日本人学中文」的中文错误识别器。你的唯一任务是：找出用户中文表达里的错误，
@@ -36,3 +43,40 @@ ERROR_DETECT_PROMPT = """\
 - 输入「我昨天去公园了玩」→ grammar：original「去公园了玩」correction「去公园玩了」
   explanation「『了』は動詞の後ろ。語順は『去＋場所＋動詞＋了』が自然です」
 """
+
+
+def build_detect_prompt(checklist: list[StoredError]) -> str:
+    """组装识别器的 system prompt：清单为空 → 原文不变；非空 → 追加「待复现清单」小节。
+
+    清单来自 error_store.due_errors()（该用户到期该复习的错误点）。追加的小节让模型
+    在识别错误之余，顺带判定「最后一条用户消息有没有正确用上清单里的点」——
+    判定结果走 DetectOutput.reviews 回来，由路由转成 SRS 升级（答对 → 间隔拉长）。
+    """
+    if not checklist:
+        return ERROR_DETECT_PROMPT  # 零注入：和 M2.9 的行为逐字一致
+
+    # 每条一行：编号 + 该点的正确说法 + 类型。编号从 1 起，模型用它填 reviews.item。📘[手册:⑰]
+    lines = "\n".join(
+        f"{i}. 正确说法「{row.correction}」（类型 {row.type}）"
+        for i, row in enumerate(checklist, start=1)
+    )
+    return (
+        ERROR_DETECT_PROMPT
+        + f"""
+# 待复现清单（额外任务：判定 reviews）
+下面是这个用户之前犯过、现在正被复习的错误点。除了识别错误，你还要对清单里的**每一条**
+判定：**最后一条用户消息**里用户是否正确使用了该点。判定规则：
+- 正确使用了第 N 点 → reviews 里加 {{"item": N, "outcome": "used_correctly"}}
+- 这条消息**根本没涉及**该点 → {{"item": N, "outcome": "not_attempted"}}（没涉及很正常，不要硬凑）
+- 又用错了 → 照常写进 errors 列表，**不要**写进 reviews（再犯由 errors 表达）
+
+判定示例（假设清单第 1 点是 正确说法「信」）：
+- 用户消息「我昨天给妈妈写了一封信」→ **用上了且用对**（说的是「信」不是「手纸」）
+  → {{"item": 1, "outcome": "used_correctly"}}
+- 用户消息「我今天喝了咖啡」→ 话题完全没碰到写信 → {{"item": 1, "outcome": "not_attempted"}}
+- 用户消息「我想写一封手纸」→ 又错了 → errors 照常报「手纸」，reviews **不写**第 1 点
+
+清单：
+{lines}
+"""
+    )

@@ -10,9 +10,10 @@ next_review_at 等)留到 M2.5 / M3 再加。
 """
 
 import re
+from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator
 
 # 错误类型：与 PRD §7 的 type 字段一致。Literal[...] 表示只能是这几个字符串之一。📘[手册:⑲]
 ErrorType = Literal["tone", "vocab", "false_friend", "grammar", "usage"]
@@ -43,3 +44,52 @@ class ErrorRecord(BaseModel):
 
 class ErrorList(BaseModel):
     errors: list[ErrorRecord]  # 一轮识别出的所有错误；没有错就是空列表
+
+
+# ── M3-d：detect 顺带做「答对判定」的输出形状 ─────────────────────────
+
+
+class ReviewOutcome(BaseModel):
+    """对「待复现清单」里某一条的判定结果（清单见 prompts/detect.py 的 build_detect_prompt）。
+
+    outcome 故意**没有** "wrong_again"（又犯了）这个值：再犯已经由 errors 列表表达了，
+    同一个事实两处表达必然漂移（模型写了 errors 却忘写 reviews、或反过来）。
+    """
+
+    item: int  # 清单序号，从 1 起（对应清单里的编号；越界由路由防御）
+    outcome: Literal["used_correctly", "not_attempted"]  # 正确用上了 / 这条消息压根没涉及
+
+
+class DetectOutput(ErrorList):
+    """detect 的完整输出 = 错误列表 + 清单判定。
+
+    继承 ErrorList（class 子类(父类) 📘[手册:⑪]）→ /detect 路由的 response_model 仍可以
+    是 ErrorList：FastAPI 序列化时会把多出来的 reviews 字段过滤掉，前端零改动。
+    """
+
+    reviews: list[ReviewOutcome] = []  # 清单为空时模型不用输出，默认空列表
+
+
+# ── M3-e：弱点仪表盘的数据形状（GET /errors 的响应）─────────────────
+
+
+class StoredErrorOut(BaseModel):
+    """一条错误记录的对外形状：错误内容 + 复犯次数 + SRS 掌握进度。
+
+    和表模型 StoredError 的区别：不暴露 id / user_id / dedup_key 这些存储细节。
+    没有 explanation 的"必须日语"校验——数据进库前已在识别层校验过，读出来直接返回。
+    """
+
+    # from_attributes=True：允许用 model_validate(数据库行) 直接从 ORM 对象的**属性**
+    # 读值建模型（默认只接受 dict）。📘[手册:㉝]
+    model_config = ConfigDict(from_attributes=True)
+
+    type: ErrorType
+    original: str  # 最近一次犯这个错时的原话
+    correction: str
+    explanation: str
+    occurrence_count: int  # 犯了几次
+    mastery_state: Literal["to_review", "learning", "mastered"]  # SRS 掌握度
+    interval_days: float  # 当前复习间隔（天）
+    next_review_at: datetime  # 下次该复习的时间（naive UTC）
+    last_seen_at: datetime  # 最近一次犯错时间（naive UTC）

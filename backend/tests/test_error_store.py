@@ -1,9 +1,11 @@
-"""error_store 仓储层 + /detect 兜底行为的单测（M2.9 Step 1）。
+"""error_store 仓储层 + /detect 兜底行为的单测（M2.9 Step 1 / M3 收尾扩充）。
 
-三块内容：
+四块内容：
 1. 去重/复犯累计：同一错误点存两次 → 只有一行、occurrence_count=2；不同用户互不干扰。
 2. (user_id, dedup_key) 唯一约束真的在数据库层生效（绕过仓储层直插也会被拒）。
 3. /detect 落库失败不 500：数据库挂了也要把已识别的结果照常返回。
+4. SRS 接线（M3-c）：due_errors 的过滤/排序/limit；复犯 → schedule(correct=False)；
+   mark_reviewed → schedule(correct=True)。
 
 和 test_srs.py 不同，这里要碰数据库——但**不碰开发用的 chinagent.db**：
 每个测试用 pytest 的 tmp_path 造一个全新的临时 SQLite 文件，测完自动删，互不污染。
@@ -15,6 +17,8 @@ LLM 也不真调（detect_errors 被 monkeypatch 掉），测试零成本、秒�
    dependency_overrides —— 详见 PYTHON_NOTES.md
 """
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
@@ -23,8 +27,8 @@ from sqlmodel import Session, SQLModel, create_engine, select
 from app.db import get_session
 from app.main import app
 from app.models.error import StoredError
-from app.schemas.error import ErrorList, ErrorRecord
-from app.services import error_store
+from app.schemas.error import DetectOutput, ErrorRecord
+from app.services import error_store, srs
 
 
 def make_error() -> ErrorRecord:
@@ -126,9 +130,11 @@ def test_detect_returns_result_even_if_db_write_fails(client, monkeypatch):
     - detect_errors 换成"直接返回固定结果"→ 不真调 LLM；
     - save_errors 换成"必抛异常"→ 模拟数据库挂了。
     """
-    detected = ErrorList(errors=[make_error()])
+    detected = DetectOutput(errors=[make_error()])
     # 路由是 `from ... import detect_errors` 导入的，要打它自己名字空间里的那份引用。
-    monkeypatch.setattr("app.routers.errors.detect_errors", lambda msgs, user_id: detected)
+    monkeypatch.setattr(
+        "app.routers.errors.detect_errors", lambda msgs, user_id, checklist=None: detected
+    )
 
     def boom(*args, **kwargs):
         raise RuntimeError("db is down")
@@ -159,3 +165,87 @@ def test_request_with_empty_messages_is_rejected(client):
     """messages 至少要有一条（min_length=1）：空列表 → 422。"""
     res = client.post("/detect", json={"messages": []})
     assert res.status_code == 422
+
+
+# ── 3. SRS 接线（M3-c）────────────────────────────────────────────────
+# 固定的"现在"：SRS 断言要和 srs.schedule 的输出精确对上，不能依赖系统时钟。
+NOW = datetime(2026, 7, 3, 12, 0, 0, tzinfo=UTC)
+
+
+def seed_row(session: Session, key: str, due_at: datetime, user_id: str = "u1") -> None:
+    """直插一行错误记录，next_review_at 可控（测 due_errors 的过滤/排序用）。
+
+    注意存的是 naive（不带时区的）时间——SQLite 落库时时区信息本来就会被丢掉，
+    这里直接模拟"读回来的样子"，和真实数据一致。
+    """
+    session.add(
+        StoredError(
+            user_id=user_id,
+            type="grammar",
+            original=f"错-{key}",
+            correction=f"对-{key}",
+            explanation="テスト",
+            dedup_key=key,
+            next_review_at=due_at,
+        )
+    )
+    session.commit()
+
+
+def test_due_errors_filters_sorts_and_limits(engine):
+    """due_errors：只捞到期的（<= now）、最早到期在前、最多 limit 条、不混别人的。"""
+    naive_now = NOW.replace(tzinfo=None)  # 库里是 naive UTC，构造行时对齐
+    with Session(engine) as session:
+        seed_row(session, "k-later", naive_now - timedelta(hours=1))  # 到期（1小时前）
+        seed_row(session, "k-oldest", naive_now - timedelta(days=2))  # 到期（最早）
+        seed_row(session, "k-old", naive_now - timedelta(days=1))  # 到期（次早）
+        seed_row(session, "k-future", naive_now + timedelta(days=1))  # 未到期 → 不该被捞
+        seed_row(session, "k-other-user", naive_now - timedelta(days=9), user_id="u2")  # 别人的
+
+        due = error_store.due_errors(session, "u1", NOW, limit=2)
+        keys = [r.dedup_key for r in due]
+
+    # limit=2 → 只取最早到期的两条，且按到期时间升序。
+    assert keys == ["k-oldest", "k-old"]
+
+    with Session(engine) as session:
+        all_due = error_store.due_errors(session, "u1", NOW, limit=10)
+    # 放开 limit：u1 的三条到期项都在；未到期的、别人的都不在。
+    assert [r.dedup_key for r in all_due] == ["k-oldest", "k-old", "k-later"]
+
+
+def test_repeat_offense_downgrades_srs(engine):
+    """复犯（同一错误点存两次）：SRS 字段按 schedule(correct=False) 更新——
+    间隔缩到半天、系数下调、退回待复习。"""
+    with Session(engine) as session:
+        error_store.save_errors(session, "u1", [make_error()])
+        error_store.save_errors(session, "u1", [make_error()])  # 第二次 = 复犯
+        row = session.exec(select(StoredError)).one()
+
+        assert row.occurrence_count == 2
+        assert row.interval_days == srs.LAPSE_INTERVAL_DAYS  # 半天后再考
+        assert row.mastery_state == "to_review"
+        assert row.ease_factor == srs.EASE_DEFAULT - srs.EASE_PENALTY
+
+
+def test_mark_reviewed_upgrades_srs(engine):
+    """答对（mark_reviewed）：按 schedule(correct=True) 升级——首答对间隔 1 天、
+    进入巩固中、系数上调、下次复习时间 = now + 间隔。"""
+    with Session(engine) as session:
+        error_store.save_errors(session, "u1", [make_error()])
+        key = error_store.dedup_key(make_error())
+
+        error_store.mark_reviewed(session, "u1", [key], NOW)
+        row = session.exec(select(StoredError)).one()
+
+        assert row.interval_days == srs.FIRST_INTERVAL_DAYS
+        assert row.mastery_state == "learning"
+        assert row.ease_factor == srs.EASE_DEFAULT + srs.EASE_BONUS
+        # 读回来的是 naive UTC，比较前把期望值的时区标记去掉对齐。
+        assert row.next_review_at == (NOW + timedelta(days=1)).replace(tzinfo=None)
+
+
+def test_mark_reviewed_ignores_unknown_keys(engine):
+    """key 对不上任何行 → 静默跳过、不炸（清单和库之间允许轻微不同步）。"""
+    with Session(engine) as session:
+        error_store.mark_reviewed(session, "u1", ["grammar|不存在的点"], NOW)  # 不该抛异常

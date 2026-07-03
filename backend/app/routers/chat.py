@@ -9,13 +9,18 @@ app.include_router(...) 挂上去。这样 main.py 只负责"装配"，路由按
 
 import json
 import logging
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
+from sqlmodel import Session
 
+from app.db import get_session
 from app.llm import stream_reply
+from app.prompts import TUTOR_SYSTEM_PROMPT, build_review_section
 from app.routers.deps import get_user_id
 from app.schemas.chat import ChatRequest
+from app.services import error_store
 from app.services.scripts import build_script_system_prompt, get_script
 
 # 本模块专用的 logger（名字 = 模块路径），错误会打进 uvicorn 的日志里。
@@ -25,15 +30,26 @@ router = APIRouter()
 
 
 @router.post("/chat/stream")
-def chat_stream(req: ChatRequest, user_id: str = Depends(get_user_id)):
+def chat_stream(
+    req: ChatRequest,
+    session: Session = Depends(get_session),
+    user_id: str = Depends(get_user_id),
+):
     msgs = [{"role": m.role, "content": m.content} for m in req.messages]  # 📘[手册:⑦]
 
-    # 带了 script_id 且能查到脚本 → 用「场景版」系统提示词；否则 None（= 自由聊天）。
-    system = None
+    # 底座提示词：带了 script_id 且能查到脚本 → 「场景版」；否则默认导师人格（自由聊天）。
+    # M3-c 起改为路由层**显式**组装（不再传 None 让 llm 层兜底）——因为下面还要往上拼东西。
+    base = TUTOR_SYSTEM_PROMPT
     if req.script_id:
         script = get_script(req.script_id)
         if script:
-            system = build_script_system_prompt(script)
+            base = build_script_system_prompt(script)
+
+    # M3-c 检索回灌：捞该用户「到期该复习」的错误点（最多 3 条），拼一段「薄弱点复现」
+    # 小节让小梅不动声色地再考一次——这就是"小梅记得你的错"的核心体验。
+    # 没有到期项时小节是空串，system 和以前逐字一致（零注入、零额外 token）。
+    due = error_store.due_errors(session, user_id, datetime.now(UTC))
+    system = base + build_review_section(due)
 
     def event_generator():  # 生成器：逐条产出 SSE 文本行 📘[手册:④]
         # 整个 for 循环（含第一次迭代前的 LLM 建连）都包进 try：SSE 一旦开始发送，
