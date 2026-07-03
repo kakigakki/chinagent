@@ -500,6 +500,88 @@ later > now                          # 时间点可直接比较大小
 
 ---
 
+## ㉚ 表级约束与并发 UPSERT（__table_args__ / UniqueConstraint / IntegrityError）
+
+```python
+from sqlalchemy import UniqueConstraint
+
+class StoredError(SQLModel, table=True):
+    # 跨多列的约束没法写在单个 Field 上，用 __table_args__（一个元组）挂到表上
+    __table_args__ = (UniqueConstraint("user_id", "dedup_key"),)
+```
+
+- `__table_args__`：给**整张表**加约束/配置的挂载点。单列的 `index=True / primary_key=True` 写在 `Field` 里就行，但「这**两列的组合**必须唯一」是跨列约束，只能写在这里。
+- `UniqueConstraint("a", "b")`：数据库层面保证 (a, b) 组合不重复，重复插入会被数据库拒绝，SQLAlchemy 把它抛成 `IntegrityError`。
+- 为什么应用层"先查再插"不够：两个并发请求都查到"没有"→ 都去插 → 没约束就出两行重复。唯一约束是数据库给你的**最后一道防线**。
+- 配套的并发 UPSERT 惯用法（见 `services/error_store.py`）：
+
+  ```python
+  try:
+      session.commit()          # 尝试插入
+  except IntegrityError:        # 并发对手抢先插入了 → 撞约束
+      session.rollback()        # 撤销这次未遂的插入（session 出错后必须先 rollback 才能继续用）
+      existing = 重新查()        # 这次一定能查到对手插的那行
+      # → 转成"更新"路径
+  ```
+
+- ⚠️ SQLite 不支持 `ALTER TABLE` 加约束——旧表要想加唯一约束只能重建表（学习项目直接删库文件重建最省事）。
+- ≈ Prisma 的 `@@unique([a, b])` / TypeORM 的 `@Unique(["a", "b"])`。
+
+---
+
+## ㉛ pytest 常用件（fixture / tmp_path / monkeypatch / raises）
+
+```python
+import pytest
+
+@pytest.fixture
+def engine(tmp_path):                 # fixture 也能用别的 fixture（tmp_path 是内置的）
+    eng = create_engine(f"sqlite:///{tmp_path / 'test.db'}")
+    return eng
+
+def test_something(engine):           # 参数名 = fixture 名 → pytest 自动注入
+    ...
+
+def test_db_down(monkeypatch):        # monkeypatch 也是内置 fixture
+    monkeypatch.setattr(error_store, "save_errors", boom)   # 临时换掉，测完自动还原
+
+def test_conflict():
+    with pytest.raises(IntegrityError):   # 断言块里"必须抛这个异常"，不抛反而算失败
+        s.commit()
+```
+
+- **fixture**：测试的"前置准备"。测试函数的**参数名和 fixture 同名**，pytest 就自动调用它并把返回值注入——不用手动 setup/teardown。fixture 里用 `yield` 的话，yield 后面就是收尾逻辑（同 ㉓ 的套路）。
+- **tmp_path**：pytest 内置 fixture，给每个测试一个**独享的临时目录**（`pathlib.Path`），测完自动清理。测数据库/文件读写的标配——绝不碰真实数据。
+- **monkeypatch.setattr(对象或"点路径", 假货)**：临时替换模块里的函数/属性，**测试结束自动还原**。测「LLM 挂了 / 数据库挂了」这类场景就靠它，不用真把服务搞挂。注意打点路径要打**使用方**的名字空间：`from x import f` 导入的要 patch `"使用方模块.f"`，不是 `"x.f"`。
+- **pytest.raises(异常类)**：和 `with` 连用，断言块内必须抛出该异常。
+- ≈ Vitest/Jest 的 `beforeEach`（fixture）+ `vi.spyOn().mockImplementation()`（monkeypatch）+ `expect(fn).toThrow()`（raises）。
+
+---
+
+## ㉜ FastAPI 测试（TestClient / dependency_overrides）
+
+```python
+from fastapi.testclient import TestClient
+from app.main import app
+
+def override_session():               # 签名和被覆盖的依赖一致（也是 yield 风格）
+    with Session(test_engine) as session:
+        yield session
+
+app.dependency_overrides[get_session] = override_session   # 键 = 原依赖函数本身
+client = TestClient(app)
+res = client.post("/detect", json={...})                    # 同步调用，不用真起服务器
+assert res.status_code == 200
+app.dependency_overrides.clear()                            # 测完清掉，别影响别的测试
+```
+
+- **TestClient**：把 FastAPI 应用包成一个"假 HTTP 客户端"——请求不走网络、直接在进程内调路由，所以测试不需要 `uvicorn` 起服务。用法像 requests/fetch：`client.post(路径, json=请求体)`，返回带 `status_code` / `.json()` 的响应。
+- 注意：不用 `with TestClient(app) as c:` 的话 **lifespan（启动/关闭钩子）不会执行**——本项目正好利用这点：测试里不触发 `init_db()`，避免动到开发库。
+- **dependency_overrides**：FastAPI 依赖注入的"换零件"入口。字典的**键是原依赖函数对象**（如 `get_session`），值是替代函数——路由代码一行不改，测试时数据库就被换成了临时库。这就是依赖注入的核心好处。
+- ≈ 前端测试里给组件注入 mock 的 provide/inject，或 NestJS 的 `overrideProvider`。
+
+---
+
 ## 附：Python 用「缩进」表示代码块
 
 Python 没有 `{}`，靠**缩进**（统一 4 个空格）划分代码块。冒号 `:` 后面那段缩进就是块体。缩进不一致会直接报错（`IndentationError`）。这是和 JS 最显眼的区别之一。

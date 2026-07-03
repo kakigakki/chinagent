@@ -8,12 +8,18 @@
 
 SQLModel 让两者都用 Pydantic 风格写，但 `table=True` 的才映射成数据库表。
 
-📘 本文件涉及的难语法：㉖ SQLModel 表模型（Field / 主键 / 索引 / 外键）—— 详见 PYTHON_NOTES.md
+📘 本文件涉及的难语法：㉖ SQLModel 表模型（Field / 主键 / 索引 / 外键）/
+   ㉚ 表级约束（__table_args__ / UniqueConstraint）—— 详见 PYTHON_NOTES.md
 """
 
 from datetime import UTC, datetime
 
+from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, SQLModel
+
+# SRS 参数从调度器引用（srs.py 只依赖标准库，不会反过来 import 本模块 → 无循环导入）。
+# 以前这里裸写 2.0，和 srs.EASE_DEFAULT 是两份真相——改一处忘另一处就失同步了。
+from app.services.srs import EASE_DEFAULT
 
 
 class User(SQLModel, table=True):
@@ -36,6 +42,12 @@ class StoredError(SQLModel, table=True):
 
     __tablename__ = "error_records"  # type: ignore[assignment]
 
+    # __table_args__：给整张表加约束（跨多列的约束没法写在单个 Field 上）。📘[手册:㉚]
+    # UniqueConstraint(user_id, dedup_key)：数据库层面保证「同一用户同一错误点只有一行」。
+    # 应用层的"先查再插"在**并发**下会漏（两个请求同时查到"没有"→ 都插）；唯一约束是
+    # 最后一道防线——第二个插入会被数据库拒绝（IntegrityError），由 error_store 转成更新。
+    __table_args__ = (UniqueConstraint("user_id", "dedup_key"),)
+
     id: int | None = Field(default=None, primary_key=True)  # 自增主键（None=由数据库分配）
     user_id: str = Field(index=True, foreign_key="users.id")  # 按用户查 → 建索引
     # type 的 Literal 约束在 API 层（schemas.ErrorRecord）已强制，库里存成普通字符串即可。
@@ -52,9 +64,9 @@ class StoredError(SQLModel, table=True):
     last_seen_at: datetime = Field(default_factory=lambda: datetime.now(UTC), index=True)
 
     # ── SRS（间隔重复）状态（M3-b）。调度逻辑在 services/srs.py，这里只是它的"落库形态"。──
-    # 默认值 = 新错误点的初始状态（对应 srs.initial_state）：待复习、系数 2.0、立刻到期。
+    # 默认值 = 新错误点的初始状态（对应 srs.initial_state）：待复习、系数默认、立刻到期。
     mastery_state: str = Field(default="to_review")  # to_review | learning | mastered
-    ease_factor: float = Field(default=2.0)  # 间隔系数（= srs.EASE_DEFAULT）
+    ease_factor: float = Field(default=EASE_DEFAULT)  # 间隔系数（真相源在 srs.py，这里只引用）
     interval_days: float = Field(default=0.0)  # 当前复习间隔（天）；0 = 还没排过
     # 下次该复习的时间。M3-c 要按 "next_review_at <= now" 捞到期项 → 建索引。
     next_review_at: datetime = Field(default_factory=lambda: datetime.now(UTC), index=True)

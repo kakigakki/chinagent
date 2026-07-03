@@ -40,8 +40,8 @@ def test_consecutive_correct_lengthens_interval():
         s = srs.schedule(s, correct=True, now=NOW)
         intervals.append(s.interval_days)
     # 间隔严格递增（zip(seq, seq[1:]) 是"相邻两两配对"的惯用法，两段本就差一个长度，
-    # 所以这里不能用 strict=True）。
-    assert all(b > a for a, b in zip(intervals, intervals[1:]))
+    # 所以显式写 strict=False 表示"长度不齐是故意的"——不写的话 ruff(B905) 会提醒）。
+    assert all(b > a for a, b in zip(intervals, intervals[1:], strict=False))
     # 拉长到阈值以上后判定为已掌握
     assert s.interval_days >= srs.MASTERED_THRESHOLD_DAYS
     assert s.mastery_state == "mastered"

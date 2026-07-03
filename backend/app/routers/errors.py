@@ -7,6 +7,8 @@
 user_id 从请求头 X-User-Id 取（前端 localStorage 生成的 uuid）；没带就归到 'dev' 兜底。
 """
 
+import logging
+
 from fastapi import APIRouter, Depends
 from sqlmodel import Session
 
@@ -16,6 +18,8 @@ from app.schemas.chat import ChatRequest
 from app.schemas.error import ErrorList, ErrorRecord
 from app.services import error_store
 from app.services.errors import detect_errors
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -28,7 +32,15 @@ def detect(
 ):
     msgs = [{"role": m.role, "content": m.content} for m in req.messages]
     result = detect_errors(msgs, user_id)  # 出错会被 services 兜底成空列表，不会 500
-    error_store.save_errors(session, user_id, result.errors)  # M2.5：按用户落库
+
+    # M2.5：按用户落库。单独 try/except——落库只是「顺手存档」，识别结果本身已经在手，
+    # 数据库出问题（锁死/磁盘满…）不该殃及识别结果、让整个请求 500。失败只记日志。📘[手册:⑬]
+    try:
+        error_store.save_errors(session, user_id, result.errors)
+    except Exception:
+        # logger.exception 会连堆栈一起打出来，便于事后排查；请求照常返回。
+        logger.exception("saving detected errors failed (user_id=%s)", user_id)
+
     return result
 
 

@@ -8,11 +8,15 @@ export interface StreamChatParams {
   messages: ChatMessage[] // 发给后端的会话历史
   scriptId: string | null // 场景脚本 id；null = 自由聊天
   onText: (chunk: string) => void // 每收到一小段文本就回调一次
+  onError?: (message: string) => void // 流中途出错（后端 SSE error 事件 / 未正常收尾）时回调
   signal?: AbortSignal // 可选：用于中断请求
 }
 
-// POST /chat/stream，逐段解析 SSE（data: {"text": "..."}，结尾 data: [DONE]）。
-export async function streamChat({ messages, scriptId, onText, signal }: StreamChatParams): Promise<void> {
+// POST /chat/stream，逐段解析 SSE。三种事件：
+//   data: {"text": "..."}   → 正文增量，回调 onText
+//   data: {"error": "..."}  → 后端流中途出错（LLM 异常等），回调 onError
+//   data: [DONE]            → 正常结束标记；流关闭却没收到它 = 被异常截断，也按错误处理
+export async function streamChat({ messages, scriptId, onText, onError, signal }: StreamChatParams): Promise<void> {
   const res = await apiFetch('/chat/stream', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -24,6 +28,8 @@ export async function streamChat({ messages, scriptId, onText, signal }: StreamC
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
+  let doneReceived = false // 是否收到了 [DONE]（判断「正常结束」的唯一依据）
+  let streamError: string | null = null // 收到的 error 事件内容
 
   while (true) {
     const { done, value } = await reader.read()
@@ -38,13 +44,29 @@ export async function streamChat({ messages, scriptId, onText, signal }: StreamC
       const trimmed = line.trim()
       if (!trimmed.startsWith('data:')) continue
       const data = trimmed.slice(5).trim()
-      if (data === '[DONE]') continue
+      if (data === '[DONE]') {
+        doneReceived = true
+        continue
+      }
       try {
-        const parsed = JSON.parse(data) as { text?: string }
+        const parsed = JSON.parse(data) as { text?: string; error?: string }
+        if (parsed.error) {
+          streamError = parsed.error
+          break // 错误事件后后端不会再发正文，停止解析
+        }
         if (parsed.text) onText(parsed.text)
       } catch {
         // 解析不了的行先忽略（理论上不会发生）
       }
     }
+    if (streamError) break
+  }
+
+  // 收尾判定：错误事件 > 缺 [DONE] > 正常。错误只走 onError 回调（不 throw），
+  // 让调用方(useChat)把它放进独立的错误状态，而不是混进 assistant 消息内容。
+  if (streamError) {
+    onError?.(streamError)
+  } else if (!doneReceived) {
+    onError?.('连接中断：回复不完整（后端可能已停止）')
   }
 }

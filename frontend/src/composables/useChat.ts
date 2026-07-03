@@ -34,6 +34,12 @@ export function useChat() {
         onText: (chunk) => {
           messages.value[idx].content += chunk
         },
+        // 流中途出错（后端 SSE error 事件 / 流被截断没收到 [DONE]）：只设置独立的
+        // error 状态驱动 UI 提示，**不写进 assistant 气泡**——否则错误文案会作为
+        // 对话历史回灌给 LLM，污染后续上下文。
+        onError: (message) => {
+          error.value = message
+        },
       })
     } catch (e) {
       error.value = e instanceof Error ? e.message : String(e)

@@ -24,6 +24,10 @@ from app.llm.tracing import enabled as tracing_on
 from app.llm.tracing import observe_generation, usage_from_completion
 from app.prompts import TUTOR_SYSTEM_PROMPT
 
+# 所有 LLM 客户端统一的请求超时（秒）。SDK 默认超时很长（OpenAI 10 分钟），网络卡住时
+# 一个请求会占着连接干等——统一收紧到 60 秒，超时 SDK 会抛异常，由上层转成明确的错误响应。
+_TIMEOUT_SECONDS = 60.0
+
 # 裸客户端（streaming 用）和 instructor 客户端（结构化用）都惰性初始化、分供应商各存一份。
 # 两家类型不同、调用方式也不同，分开存各自类型明确、互不干扰。📘[手册:⑨]
 _openai_client = None
@@ -44,7 +48,7 @@ def _stream_openai(messages: list[dict], system: str, user_id: str | None = None
         from openai import OpenAI
 
     if _openai_client is None:
-        _openai_client = OpenAI(api_key=settings.openai_api_key)
+        _openai_client = OpenAI(api_key=settings.openai_api_key, timeout=_TIMEOUT_SECONDS)
 
     # 把系统提示词放到消息列表最前面。*messages 是「解包」。📘[手册:⑧]
     full_messages = [{"role": "system", "content": system}, *messages]
@@ -80,7 +84,7 @@ def _stream_anthropic(messages: list[dict], system: str):
     from anthropic import Anthropic
 
     if _anthropic_client is None:
-        _anthropic_client = Anthropic(api_key=settings.anthropic_api_key)
+        _anthropic_client = Anthropic(api_key=settings.anthropic_api_key, timeout=_TIMEOUT_SECONDS)
 
     full_messages = [{"role": "system", "content": system}, *messages]
     # Anthropic 没官方 drop-in，手写一层 Langfuse 记录：一边 yield、一边把每段攒进 chunks，
@@ -136,7 +140,9 @@ def _get_instructor_openai():
         from openai import OpenAI
 
     if _instructor_openai is None:
-        _instructor_openai = instructor.from_openai(OpenAI(api_key=settings.openai_api_key))
+        _instructor_openai = instructor.from_openai(
+            OpenAI(api_key=settings.openai_api_key, timeout=_TIMEOUT_SECONDS)
+        )
     return _instructor_openai
 
 
@@ -149,7 +155,7 @@ def _get_instructor_anthropic():
         from anthropic import Anthropic
 
         _instructor_anthropic = instructor.from_anthropic(
-            Anthropic(api_key=settings.anthropic_api_key)
+            Anthropic(api_key=settings.anthropic_api_key, timeout=_TIMEOUT_SECONDS)
         )
     return _instructor_anthropic
 
