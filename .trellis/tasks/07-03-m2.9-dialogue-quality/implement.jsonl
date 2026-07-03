@@ -1,0 +1,2 @@
+{"file": "docs/ROADMAP.md", "reason": "M2.9 节 = 本任务的背景与范围来源；M3/M3.1 节界定了本期不做的事（回灌、beat 状态机）"}
+{"file": "backend/PYTHON_NOTES.md", "reason": "后端教材级注释配套的语法手册——新增代码若用到新语法需在此追加条目（项目风格）"}

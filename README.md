@@ -14,10 +14,11 @@ chinagent/
    前端 fetch 流式读取后端的 SSE，逐字渲染（打字机效果）
 ```
 
-## 当前进度：M0 — 流式对话 + 自适应中文导师 ✅
+## 当前进度：M0~M2.5 完成，M3 半程；下一步 M2.9 对话质量冲刺
 
-这一个里程碑就覆盖了 AI 应用工程的三个核心技能：
-**调 LLM、流式输出（SSE）、写系统提示词（prompt engineering）。**
+已覆盖的 AI 应用工程技能：**调 LLM、流式输出（SSE）、prompt engineering、
+structured output / tool use、数据建模与按用户持久化、SRS 调度算法**。
+详细进度与下一步计划见 `docs/ROADMAP.md`（本地）。
 
 ## 快速开始
 
@@ -63,9 +64,11 @@ npm run dev                   # 跑在 http://127.0.0.1:5173
 | 里程碑 | 内容 | 学到的 AI 工程技能 |
 |---|---|---|
 | **M0** ✅ | 流式对话 + 自适应导师 | LLM 调用 / streaming / prompt engineering |
-| **M1** | 脚本引擎（商务/日常/旅游 beats + 自适应升降档） | agent 状态 / 编排 |
-| **M2** | 错误识别 → 结构化输出 `ErrorRecord` | structured output / tool use |
-| **M3** | 错误记忆持久化（SQLite）+ 检索回灌 | memory / RAG / SRS |
+| **M1** ✅ | 脚本引擎（商务/日常/旅游 beats + 自适应升降档） | agent 状态 / 编排 |
+| **M2** ✅ | 错误识别 → 结构化输出 `ErrorRecord` | structured output / tool use |
+| **M2.5** ✅ | 用户身份 + SQLite 持久化 | 数据建模 / 会话管理 |
+| **M2.9** ⬅次 | 对话质量冲刺（换模型 + prompt 重写 + 参数调优） | prompt 实战迭代 / 模型选型 |
+| **M3** 🔶 | 错误记忆引擎（持久化✅ / SRS 回灌⬜ / 仪表盘⬜） | memory / RAG / SRS |
 | **M4** | 评估 + 成本观测 | eval / observability |
 | 进阶 | 语音 + 声调评分 | ASR / speech |
 
