@@ -1,0 +1,3 @@
+{"file": "docs/prd-error-memory-engine.md", "reason": "本任务的产品规格来源：FR6-8 复现/强化、FR11 仪表盘、§7 数据模型、§8 MVP 范围"}
+{"file": "docs/ROADMAP.md", "reason": "M3 节勘误注明了已完成/未完成边界；M3.1 界定 beat 状态机不在本期"}
+{"file": "backend/PYTHON_NOTES.md", "reason": "教材级注释配套手册，新语法需追加条目"}

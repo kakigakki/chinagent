@@ -14,10 +14,12 @@ chinagent/
    前端 fetch 流式读取后端的 SSE，逐字渲染（打字机效果）
 ```
 
-## 当前进度：M0~M2.5 完成，M3 半程；下一步 M2.9 对话质量冲刺
+## 当前进度：M0~M3 完成（含 M2.9 对话质量冲刺）；下一步 M4 评估与成本观测
 
-已覆盖的 AI 应用工程技能：**调 LLM、流式输出（SSE）、prompt engineering、
-structured output / tool use、数据建模与按用户持久化、SRS 调度算法**。
+已覆盖的 AI 应用工程技能：**调 LLM、流式输出（SSE）、prompt engineering 实战迭代、
+structured output / tool use、模型分工与参数调优、数据建模与按用户持久化、
+SRS 调度 + 检索回灌（memory / RAG-lite）**。
+核心差异化已成立：小梅会记住你的错，并在新会话里不动声色地再考你。
 详细进度与下一步计划见 `docs/ROADMAP.md`（本地）。
 
 ## 快速开始
@@ -67,9 +69,9 @@ npm run dev                   # 跑在 http://127.0.0.1:5173
 | **M1** ✅ | 脚本引擎（商务/日常/旅游 beats + 自适应升降档） | agent 状态 / 编排 |
 | **M2** ✅ | 错误识别 → 结构化输出 `ErrorRecord` | structured output / tool use |
 | **M2.5** ✅ | 用户身份 + SQLite 持久化 | 数据建模 / 会话管理 |
-| **M2.9** ⬅次 | 对话质量冲刺（换模型 + prompt 重写 + 参数调优） | prompt 实战迭代 / 模型选型 |
-| **M3** 🔶 | 错误记忆引擎（持久化✅ / SRS 回灌⬜ / 仪表盘⬜） | memory / RAG / SRS |
-| **M4** | 评估 + 成本观测 | eval / observability |
+| **M2.9** ✅ | 对话质量冲刺（换模型 + prompt 重写 + 参数调优） | prompt 实战迭代 / 模型选型 |
+| **M3** ✅ | 错误记忆引擎（持久化 + SRS 回灌 + 弱点仪表盘） | memory / RAG / SRS |
+| **M4** ⬅次 | 评估 + 成本观测 | eval / observability |
 | 进阶 | 语音 + 声调评分 | ASR / speech |
 
 ## 设计文档
