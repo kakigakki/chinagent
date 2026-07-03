@@ -28,6 +28,12 @@ from app.prompts import TUTOR_SYSTEM_PROMPT
 # 一个请求会占着连接干等——统一收紧到 60 秒，超时 SDK 会抛异常，由上层转成明确的错误响应。
 _TIMEOUT_SECONDS = 60.0
 
+# 采样与长度参数（M2.9 调优）。以前完全没设 temperature（走 SDK 默认 1.0），对角色扮演
+# 来说太"放飞"；两家的流式 max_tokens 还一边 2048 一边 1024——现在都收拢成常量，一处改两家生效。
+_CHAT_TEMPERATURE = 0.75  # 对话：要自然有变化，但别胡接话
+_STRUCTURED_TEMPERATURE = 0.1  # 结构化识别：要稳定可复现，越冷越好
+_MAX_STREAM_TOKENS = 1024  # 对话回复的长度上限（prompt 要求短回复，1024 绰绰有余）
+
 # 裸客户端（streaming 用）和 instructor 客户端（结构化用）都惰性初始化、分供应商各存一份。
 # 两家类型不同、调用方式也不同，分开存各自类型明确、互不干扰。📘[手册:⑨]
 _openai_client = None
@@ -64,7 +70,8 @@ def _stream_openai(messages: list[dict], system: str, user_id: str | None = None
         model=settings.model,
         messages=full_messages,
         # 新一代 OpenAI 模型用 max_completion_tokens（旧的 max_tokens 已弃用）。
-        max_completion_tokens=2048,
+        max_completion_tokens=_MAX_STREAM_TOKENS,
+        temperature=_CHAT_TEMPERATURE,
         stream=True,
         **extra,
     )
@@ -94,7 +101,8 @@ def _stream_anthropic(messages: list[dict], system: str):
         # Anthropic 的流式必须用 with：缩进块结束时自动关闭连接。📘[手册:⑤]
         with _anthropic_client.messages.stream(
             model=settings.model,
-            max_tokens=1024,
+            max_tokens=_MAX_STREAM_TOKENS,
+            temperature=_CHAT_TEMPERATURE,
             system=system,
             # 我们传普通 list[dict]，SDK 标注要求更严格的 TypedDict；运行时没问题。📘[手册:⑱]
             messages=messages,  # pyright: ignore[reportArgumentType]
@@ -196,6 +204,7 @@ def complete_structured(
                 messages=full_messages,
                 response_model=response_model,
                 max_retries=max_retries,
+                temperature=_STRUCTURED_TEMPERATURE,
                 **token_limit,
             )
             gen.update(output=result.model_dump(), usage_details=usage_from_completion(completion))
@@ -213,6 +222,7 @@ def complete_structured(
         messages=full_messages,
         response_model=response_model,
         max_retries=max_retries,
+        temperature=_STRUCTURED_TEMPERATURE,
         **extra,
         **token_limit,
     )

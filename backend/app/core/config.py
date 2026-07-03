@@ -13,9 +13,15 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # 各供应商的默认模型；CHINAGENT_MODEL 没设时按 provider 取这里的默认。
+# M2.9 起按任务分工：**对话用中档模型**（多约束角色扮演是难活，nano 撑不起"自然"），
+# **错误识别用便宜小模型**（任务窄、有 schema 约束，小模型够用）——质量花在刀刃上。
 _DEFAULT_MODELS = {
-    "openai": "gpt-5.4-nano",  # 便宜快的小模型
+    "openai": "gpt-5.4-mini",  # 中档：角色扮演/对话质量明显好于 nano，价格仍可控
     "anthropic": "claude-opus-4-8",
+}
+_DEFAULT_DETECT_MODELS = {
+    "openai": "gpt-5.4-nano",  # 便宜快的小模型，专职错误识别
+    "anthropic": "claude-haiku-4-5-20251001",
 }
 
 
@@ -58,8 +64,11 @@ class Settings(BaseSettings):
 
     @property
     def detect_model(self) -> str:
-        # 错误识别模型：单独设了就用，否则沿用对话模型。
-        return self.chinagent_detect_model or self.model
+        # 错误识别模型：单独设了就用，否则按供应商取「便宜档」默认。
+        # 注意不再沿用对话模型——对话已升中档，识别跟着升就白花钱了（M2.9 分工）。
+        return self.chinagent_detect_model or _DEFAULT_DETECT_MODELS.get(
+            self.provider, "gpt-5.4-nano"
+        )
 
     @property
     def langfuse_url(self) -> str:
