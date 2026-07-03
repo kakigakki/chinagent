@@ -19,9 +19,12 @@ _DEFAULT_MODELS = {
     "openai": "gpt-5.4-mini",  # 中档：角色扮演/对话质量明显好于 nano，价格仍可控
     "anthropic": "claude-opus-4-8",
 }
+# M3 实测后从 nano 升到 mini：识别任务其实是三件事叠加（挑错+抄片段+判定复现清单），
+# nano 会漏检（量词类）、误判（答对判成没答）——识别是记忆闭环的**入口**，入口漏了
+# 后面全白搭。此决定为暂定，M4 evals 建好评估集后用数据复核（也许 nano+更好的 prompt 就够）。
 _DEFAULT_DETECT_MODELS = {
-    "openai": "gpt-5.4-nano",  # 便宜快的小模型，专职错误识别
-    "anthropic": "claude-haiku-4-5-20251001",
+    "openai": "gpt-5.4-mini",
+    "anthropic": "claude-haiku-4-5-20251001",  # haiku 本身比 nano 档强不少，暂不动
 }
 
 
