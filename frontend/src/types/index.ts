@@ -27,6 +27,19 @@ export interface ErrorRecord {
   explanation: string // 为什么错（日语解释）
 }
 
+// ── 错误记忆（M3，对应后端 schemas/error.py 的 StoredErrorOut）────────
+// SRS 掌握度三态：待复习 → 巩固中 → 已掌握。
+export type MasteryState = 'to_review' | 'learning' | 'mastered'
+
+// 落库的一条错误记录（GET /errors 的行）：错误内容 + 复犯次数 + SRS 进度。
+export interface StoredErrorOut extends ErrorRecord {
+  occurrence_count: number // 犯了几次
+  mastery_state: MasteryState
+  interval_days: number // 当前复习间隔（天）
+  next_review_at: string // 下次该复习的时间（ISO 字符串，naive UTC）
+  last_seen_at: string // 最近一次犯错时间（同上）
+}
+
 // 一个完整脚本（对应后端 Script）。
 export interface Script {
   id: string

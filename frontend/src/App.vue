@@ -1,13 +1,15 @@
 <script setup lang="ts">
 // 根组件：只做「布局 + 状态编排」，UI 细节都拆进了 components/。
 import { computed, onMounted, ref } from 'vue'
+import { fetchMyErrors } from '@/api/errorApi'
 import ChatHeader from '@/components/chat/ChatHeader.vue'
 import ChatInput from '@/components/chat/ChatInput.vue'
 import MessageList from '@/components/chat/MessageList.vue'
+import WeaknessPanel from '@/components/error/WeaknessPanel.vue'
 import ScriptPicker from '@/components/script/ScriptPicker.vue'
 import { useChat } from '@/composables/useChat'
 import { useScripts } from '@/composables/useScripts'
-import type { Script } from '@/types'
+import type { Script, StoredErrorOut } from '@/types'
 
 const { messages, input, isLoading, error, scriptId, errorsByIndex, send, startScript, exitScript } =
   useChat()
@@ -19,6 +21,12 @@ onMounted(load)
 // 场景选择面板是否打开。
 const pickerOpen = ref(false)
 
+// 弱点面板（M3）：与场景选择面板同级互斥——打开一个就关掉另一个。
+const weaknessOpen = ref(false)
+const weaknessRows = ref<StoredErrorOut[]>([])
+const weaknessLoading = ref(false)
+const weaknessError = ref<string | null>(null)
+
 // 当前激活的脚本对象（按 id 在列表里找），传给顶部栏显示场景与目标。
 const activeScript = computed<Script | undefined>(() =>
   scripts.value.find((s) => s.id === scriptId.value),
@@ -26,6 +34,7 @@ const activeScript = computed<Script | undefined>(() =>
 
 function openPicker() {
   load() // 兜底：万一首次加载失败，打开时再拉一次
+  weaknessOpen.value = false // 互斥：关掉弱点面板
   pickerOpen.value = true
 }
 function onSelect(id: string) {
@@ -36,6 +45,21 @@ function onExit() {
   exitScript()
   pickerOpen.value = false
 }
+
+// 打开弱点面板：每次打开都重新拉一遍 /errors（数据每轮对话都可能变，别用缓存）。
+async function openWeakness() {
+  pickerOpen.value = false // 互斥：关掉场景选择面板
+  weaknessOpen.value = true
+  weaknessLoading.value = true
+  weaknessError.value = null
+  try {
+    weaknessRows.value = await fetchMyErrors()
+  } catch (e) {
+    weaknessError.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    weaknessLoading.value = false
+  }
+}
 </script>
 
 <template>
@@ -45,9 +69,10 @@ function onExit() {
       :loading="isLoading"
       @open-picker="openPicker"
       @exit-script="onExit"
+      @open-weakness="openWeakness"
     />
 
-    <!-- 选择面板 与 消息区 二选一 -->
+    <!-- 选择面板 / 弱点面板 / 消息区 三选一（两个面板互斥，都关着才显示对话） -->
     <ScriptPicker
       v-if="pickerOpen"
       :scripts="scripts"
@@ -55,6 +80,13 @@ function onExit() {
       :error="scriptsError"
       @select="onSelect"
       @cancel="pickerOpen = false"
+    />
+    <WeaknessPanel
+      v-else-if="weaknessOpen"
+      :rows="weaknessRows"
+      :loading="weaknessLoading"
+      :error="weaknessError"
+      @close="weaknessOpen = false"
     />
     <MessageList v-else :messages="messages" :errors-by-index="errorsByIndex">
       <template #empty>
@@ -70,6 +102,11 @@ function onExit() {
       ⚠️ {{ error }}
     </div>
 
-    <ChatInput v-model="input" :disabled="isLoading || pickerOpen" :loading="isLoading" @send="send" />
+    <ChatInput
+      v-model="input"
+      :disabled="isLoading || pickerOpen || weaknessOpen"
+      :loading="isLoading"
+      @send="send"
+    />
   </div>
 </template>
