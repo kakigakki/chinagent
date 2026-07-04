@@ -4,9 +4,13 @@
 // - 自由聊天：显示副标题 + 「选择场景」。
 // - 「我的弱点」（M3）：两种模式都有，打开弱点面板（与场景选择面板同级互斥，由 App 编排）。
 // - HSK 档位下拉（M3.1）：用户自报水平，改动即通过 updateHsk 事件上抛（useChat 持久化）。
+// - ⚙︎ 设置（M3.5）：拼音标注 / 自动朗读两个开关收进一个 dropdown——顶部栏已经很挤，
+//   平铺两个 toggle 会挤爆。这俩是全局单例偏好（lib/prefs.ts），直接 import 读写，
+//   不走 props/emits（HSK 走事件是因为 useChat 要随请求发它；偏好开关没这个需求）。
 import { computed } from 'vue'
 import BaseBadge from '@/components/base/BaseBadge.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
+import { autoRead, pinyinOn, setAutoRead, setPinyinOn } from '@/lib/prefs'
 import type { Script } from '@/types'
 
 const props = defineProps<{
@@ -34,6 +38,14 @@ function onHskChange(event: Event) {
   const value = (event.target as HTMLSelectElement).value
   emit('updateHsk', value === '' ? null : Number(value))
 }
+
+// 设置面板的两个 toggle：改动直接走 prefs 的 setter（内部写回 localStorage）。
+function onPinyinChange(event: Event) {
+  setPinyinOn((event.target as HTMLInputElement).checked)
+}
+function onAutoReadChange(event: Event) {
+  setAutoRead((event.target as HTMLInputElement).checked)
+}
 </script>
 
 <template>
@@ -59,6 +71,35 @@ function onHskChange(event: Event) {
         <option value="">HSK 未设置</option>
         <option v-for="n in 6" :key="n" :value="n">HSK {{ n }}</option>
       </select>
+      <!-- ⚙︎ 设置（M3.5）：拼音标注 / 自动朗读。daisyUI dropdown：按钮聚焦时显示内容 -->
+      <div class="dropdown dropdown-end">
+        <div tabindex="0" role="button" class="btn btn-ghost btn-sm px-2" title="语音与拼音设置">
+          ⚙︎
+        </div>
+        <div
+          tabindex="0"
+          class="dropdown-content rounded-box bg-base-100 z-10 w-56 p-3 shadow-lg"
+        >
+          <label class="label cursor-pointer py-1">
+            <span class="label-text">拼音标注</span>
+            <input
+              type="checkbox"
+              class="toggle toggle-sm toggle-primary"
+              :checked="pinyinOn"
+              @change="onPinyinChange"
+            />
+          </label>
+          <label class="label cursor-pointer py-1">
+            <span class="label-text">自动朗读</span>
+            <input
+              type="checkbox"
+              class="toggle toggle-sm toggle-primary"
+              :checked="autoRead"
+              @change="onAutoReadChange"
+            />
+          </label>
+        </div>
+      </div>
       <BaseButton variant="ghost" size="sm" :disabled="loading" @click="$emit('openWeakness')">
         我的弱点
       </BaseButton>

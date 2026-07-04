@@ -56,6 +56,12 @@ class Settings(BaseSettings):
     # 数据库（M2.5）。SQLite，零运维；文件落在后端工作目录下。sqlite:/// 后跟相对路径。
     database_url: str = "sqlite:///./chinagent.db"  # ↔ DATABASE_URL
 
+    # TTS 语音合成（M3.5）。provider 现在只有 openai——字段先立着，是「provider 抽象」的
+    # 钩子（同 llm_provider 的思路：将来接别家时业务代码不用动，改配置即可）。
+    tts_provider: str = "openai"  # ↔ TTS_PROVIDER
+    chinagent_tts_model: str | None = None  # ↔ CHINAGENT_TTS_MODEL（覆盖默认 TTS 模型）
+    chinagent_tts_voice: str | None = None  # ↔ CHINAGENT_TTS_VOICE（覆盖默认音色）
+
     # @property：把方法当属性用（settings.provider 而不是 settings.provider()）。📘[手册:㉑]
     @property
     def provider(self) -> str:
@@ -73,6 +79,17 @@ class Settings(BaseSettings):
         return self.chinagent_detect_model or _DEFAULT_DETECT_MODELS.get(
             self.provider, "gpt-5.4-nano"
         )
+
+    @property
+    def tts_model(self) -> str:
+        # TTS 模型：默认用 gpt-4o-mini-tts（新一代、更自然）。
+        # 退路：若真实冒烟发现该模型名 404，把这里的默认值改成 "tts-1"（老牌稳定档）即可。
+        return self.chinagent_tts_model or "gpt-4o-mini-tts"
+
+    @property
+    def tts_voice(self) -> str:
+        # 音色：alloy 是 OpenAI 的中性自然音色，中文表现也自然；想换设 CHINAGENT_TTS_VOICE。
+        return self.chinagent_tts_voice or "alloy"
 
     @property
     def langfuse_url(self) -> str:

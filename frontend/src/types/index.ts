@@ -7,6 +7,13 @@ export interface ChatMessage {
   content: string
 }
 
+// ── 拼音标注（M3.5，对应后端 schemas/speech.py 的 PinyinToken）────
+// 逐字对齐：t = 原文的一个字符；p = 拼音（带声调符号）；非汉字 p=null。
+export interface PinyinToken {
+  t: string
+  p: string | null
+}
+
 // ── 场景脚本 ──────────────────────────────────────────────────────
 export type ScriptCategory = 'business' | 'daily' | 'travel' | 'custom'
 

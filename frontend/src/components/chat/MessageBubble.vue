@@ -1,14 +1,33 @@
 <script setup lang="ts">
 // 单条消息气泡。user 靠右(primary)、assistant 靠左。内容为空时显示「…」占位。
 // AI(assistant) 回复用 markdown 渲染；用户消息保持纯文本（避免把用户输入当 HTML/markdown 解析）。
+//
+// M3.5：
+// - 拼音开关开启时，AI 正文换 PinyinText（<ruby> 注音）——此时**放弃 markdown 渲染**，
+//   注音只能按纯文本逐字对齐。可接受：M2.9 后 prompt 已禁掉加粗/列表，小梅的回复
+//   基本是纯口语文本，实际损失≈0（万一带了 markdown 标记，也只是原样显示）。
+// - AI 气泡右下角🔊朗读按钮：走 /tts，失败兜底浏览器 speechSynthesis（useAudio 内部处理）。
 import { computed } from 'vue'
+import PinyinText from '@/components/PinyinText.vue'
+import { useAudio } from '@/composables/useAudio'
 import { renderMarkdown } from '@/lib/markdown'
+import { pinyinOn } from '@/lib/prefs'
 import type { ChatMessage } from '@/types'
 
 const props = defineProps<{ message: ChatMessage }>()
 
 const isUser = computed(() => props.message.role === 'user')
 const html = computed(() => renderMarkdown(props.message.content))
+
+const { speaking, speak, stop } = useAudio()
+// 这条消息正在被朗读吗（speak 内部 trim 过，比较时也 trim 保持一致）。
+const isSpeaking = computed(() => speaking.value === props.message.content.trim())
+
+// 🔊 再点一下 = 停止（简单的播放/停止切换）。
+function toggleSpeak() {
+  if (isSpeaking.value) stop()
+  else speak(props.message.content)
+}
 </script>
 
 <template>
@@ -17,9 +36,22 @@ const html = computed(() => renderMarkdown(props.message.content))
     <div v-if="isUser" class="chat-bubble chat-bubble-primary whitespace-pre-wrap">
       {{ message.content }}
     </div>
-    <!-- AI：markdown 渲染后的 HTML（markdown-it 已转义原始 HTML，安全）-->
+    <!-- AI：markdown 渲染后的 HTML（markdown-it 已转义原始 HTML，安全）；拼音模式下换注音 -->
     <div v-else class="chat-bubble">
-      <div v-if="message.content" class="markdown-body" v-html="html" />
+      <template v-if="message.content">
+        <PinyinText v-if="pinyinOn" :text="message.content" />
+        <div v-else class="markdown-body" v-html="html" />
+        <!-- 朗读按钮：气泡内右下角一枚小图标，播放中变 ⏹ -->
+        <div class="mt-1 text-right">
+          <button
+            class="btn btn-ghost btn-xs px-1 opacity-60 hover:opacity-100"
+            :title="isSpeaking ? '停止朗读' : '朗读这条回复'"
+            @click="toggleSpeak"
+          >
+            {{ isSpeaking ? '⏹' : '🔊' }}
+          </button>
+        </div>
+      </template>
       <span v-else>…</span>
     </div>
   </div>

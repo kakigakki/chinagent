@@ -657,6 +657,30 @@ p.relative_to(HERE)                        # 算相对路径
 
 ---
 
+## ㊲ functools.lru_cache（函数结果的进程内缓存）
+
+```python
+import functools
+
+@functools.lru_cache(maxsize=256)
+def _synthesize_cached(text: str) -> bytes:
+    return _synthesize_openai(text)      # 只有缓存没命中才真正执行
+
+_synthesize_cached("你好")               # 第一次：真调用，结果存进缓存
+_synthesize_cached("你好")               # 第二次：直接回缓存，函数体根本不执行
+_synthesize_cached.cache_clear()         # 清空缓存（测试里防止用例互相污染）
+```
+
+- 装饰器把函数包成「带记忆的版本」：按**参数**记住返回值，同参再调直接回缓存。LRU = Least Recently Used——满了（超过 maxsize）就淘汰**最久没被用过**的那条。
+- 参数必须**可哈希**（str/int/tuple 可以；list/dict 不行——它们没法当字典的键）。
+- 函数**抛异常时不缓存**：失败不会毒化缓存，下次同参重试照常真执行。
+- 返回值最好是**不可变**的（bytes/str/tuple）：缓存回的是同一个对象，可变对象被某个调用方改了会殃及后续所有命中者。
+- 附赠工具：`.cache_clear()` 清空、`.cache_info()` 看命中率（hits/misses）。
+- 适用边界：**进程内**缓存——重启即失、多进程不共享。够用于"同一句 TTS 只合成一次"这类场景；要跨进程/持久化就得上 Redis 等外部缓存。
+- ≈ JS 里手写的 memoize（lodash `_.memoize`），但自带 LRU 淘汰和命中统计。
+
+---
+
 ## 附：Python 用「缩进」表示代码块
 
 Python 没有 `{}`，靠**缩进**（统一 4 个空格）划分代码块。冒号 `:` 后面那段缩进就是块体。缩进不一致会直接报错（`IndentationError`）。这是和 JS 最显眼的区别之一。
