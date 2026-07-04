@@ -1,8 +1,9 @@
 """M3.1 beat 状态机的测试：脚本引擎三形态 + detect 节点判定 + 路由接线 + HSK 注入。
 
 两条**兼容红线**（M3.1 的回滚保险，必须用测试锁死）：
-1. build_script_system_prompt(script, beat_index=None) 的输出和 M1 时代**逐字一致**
-   ——用一份写死在本文件里的「黄金串」全文对比（改一个字都会红）。
+1. build_script_system_prompt(script, beat_index=None) 保持 M1 时代的**结构**
+   ——M5 脚本库重构后不再逐字比对（d1 内容/等级会随重构变），改成**结构断言**：
+   全部 beats 文案齐全、含「自己根据对话历史判断」段、不含「## 当前节点」。d1 仍保 4 个节点。
 2. build_detect_prompt(checklist, beat=None) 和现状**逐字一致**
    ——evals 黄金集走的就是这条零场景路径，动了它跑分就失真。
 
@@ -22,56 +23,6 @@ from app.schemas.error import DetectOutput
 from app.schemas.script import Beat
 from app.services.scripts import build_script_system_prompt, get_script
 
-# ── 黄金串：d1（便利店）的 None 形态输出，改造前的 M1 渲染原文 ─────────
-# 这是红线 1 的锁：build_script_system_prompt 的 None 路径输出必须和这份全文逐字相等。
-_D1_LEGACY_GOLDEN = (
-    TUTOR_SYSTEM_PROMPT
-    + """
-
-# 当前场景任务（脚本驱动）
-你正在带用户完成一个**有目标的引导式场景练习**。请**扮演你的角色**，像真人一样自然演出，
-**不要把下面的节点 / 分支内容当台词念给用户**——它们是给你的导演笔记。
-
-- 场景：在便利店买东西（daily）
-- 难度基准：HSK 1-2（可按用户表现在 ±1~2 档间弹性调整）
-- 你的目标：在便利店买水和点心并结账
-- 角色：AI = 店员；用户 = 顾客
-- 本场景重点练 / 埋的点：多少钱、量词「瓶 / 个」、这个 / 那个、扫码 / 付现
-- 母语干扰提醒（日本人易错）：勘定(JP) → 中文「结账 / 买单」；大丈夫(JP) → 中文不用，说「没关系 / 可以」
-
-## 对话节点（按顺序推进，但用自然语言演出，不必逐字照搬）
-1. [进店招呼] AI大致：用户进店，店员招呼｜期待用户：用户回应招呼
-2. [问价] AI大致：回答用户问的商品价格｜期待用户：用户问某商品多少钱
-3. [下单] AI大致：确认用户要买的东西和数量｜期待用户：用户说出要买什么、买几个
-4. [结账] AI大致：报总价、收钱找零、道谢｜期待用户：用户完成付款（扫码 / 付现）
-
-## 自适应分支
-超简单档 → 给提示词；进阶 → 说「这个买二送一哦」诱导用户应对促销
-
-## 自适应升降档规则
-- 用户答得快且基本正确 → 升档：拉长句子、引入更高阶词汇、增加情节复杂度、减少提示。
-- 用户卡住 / 答错 / 沉默 → 降档：缩短句子、给选项式提问、放慢、必要时用中文示范一句。
-- 命中用户的薄弱点 → 当场温和纠正，并在后续节点再造场景考一次。
-- 用户水平明显高于本脚本 → 跳过基础节点，直接进阶分支。
-
-## 完成标志
-完成 问价 → 下单 → 结账
-
-## 运行方式
-- 对话刚开始（用户还没进入角色时），由你**主动按第 1 个节点开场**，把用户带入场景。
-- 每一步只说"这一步该说的"，然后等用户回应，再根据其回答推进或升降档。
-- 你要**自己根据对话历史判断现在进行到第几步**，自然衔接，不要重复已完成的节点。
-- 完成所有节点后，自然收尾，并简短肯定用户这次的表现。
-
-## 保持角色（最重要！）
-一条总原则：**你说出口的每个字，都必须是剧中角色（王经理/店员/前台…）会亲口说出来的话**，
-并且像真人口语——纯文本，不加粗、不列清单。
-反例（真人不会这样说话）：❌「（微笑着等您）」这类旁白动作、❌「ヒント：/提示：」这类标记、
-❌「接下来我会问您…」这类报幕。
-想帮卡住的用户，就用角色自己的口吻自然地帮（店员主动给两个选项、客户好奇地追问），
-绝不跳出角色当老师。正式纠错由系统的纠错卡负责，不归你管。"""
-)
-
 
 @pytest.fixture
 def d1():
@@ -84,11 +35,27 @@ def d1():
 # ═══ 1. 脚本引擎三形态 ═══════════════════════════════════════════════
 
 
-# ── 红线 1：None 形态 = M1 原文，逐字一致 ────────────────────────────
-def test_beat_index_none_is_verbatim_legacy(d1):
-    assert build_script_system_prompt(d1) == _D1_LEGACY_GOLDEN
+# ── 红线 1：None 形态 = M1 的无状态结构（改结构断言，不再逐字锁 d1 内容）──
+def test_beat_index_none_keeps_legacy_structure(d1):
+    system = build_script_system_prompt(d1)
     # 显式传 None 和不传是同一条路径。
-    assert build_script_system_prompt(d1, None) == _D1_LEGACY_GOLDEN
+    assert system == build_script_system_prompt(d1, None)
+
+    # 基础人格底座仍在。
+    assert system.startswith(TUTOR_SYSTEM_PROMPT)
+    # 全量节点概览：d1 的 4 个 beat 的 intent / ai_prompt / expect 全部出现在文案里。
+    assert "## 对话节点" in system
+    for beat in d1.beats:
+        assert beat.intent in system
+        assert beat.ai_prompt in system
+        assert beat.expect in system
+    # M1 老行为的标志：让模型「自己根据对话历史判断进度」的那段还在。
+    assert "自己根据对话历史判断" in system
+    # None 形态是无状态的：不该出现指针形态才有的「## 当前节点」小节。
+    assert "## 当前节点" not in system
+    # 场景元信息 + 保持角色小节照旧。
+    assert f"场景：{d1.title}（{d1.category}）" in system
+    assert "## 保持角色（最重要！）" in system
 
 
 # ── 指针形态：只给当前 + 下一节点 ────────────────────────────────────

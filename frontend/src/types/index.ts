@@ -19,7 +19,7 @@ export interface PinyinToken {
 }
 
 // ── 场景脚本 ──────────────────────────────────────────────────────
-export type ScriptCategory = 'business' | 'daily' | 'travel' | 'custom'
+export type ScriptCategory = 'business' | 'daily' | 'travel' | 'social' | 'interest' | 'custom'
 
 // 一个对话节点（对应后端 Beat）。
 export interface Beat {
@@ -104,6 +104,7 @@ export interface Script {
   id: string
   title: string
   category: ScriptCategory
+  hsk_level: number // HSK 等级 1~6（M5：ScriptPicker 按此分组）
   level_range: string
   goal: string
   roles: string

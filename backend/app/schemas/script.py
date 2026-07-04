@@ -17,10 +17,11 @@ class Beat(BaseModel):
 
 
 class Script(BaseModel):
-    id: str  # 唯一标识，如 "b1"
+    id: str  # 唯一标识，如 "d1"
     title: str
-    category: str  # business | daily | travel | custom
-    level_range: str  # 难度基准，如 "HSK 3-4"
+    category: str  # business | daily | travel | social | interest | custom
+    hsk_level: int  # HSK 等级 1~6，前端「按等级分组」用（M5 新增）📘[手册:②]
+    level_range: str  # 展示用难度基准，如 "HSK 3"（hsk_level 的字符串门面）
     goal: str  # 用户要完成的沟通任务（一句话）
     roles: str  # AI 扮演谁 / 用户扮演谁
     target_points: list[str]  # 本场景要重点练/埋的语法·词汇·同形異義語

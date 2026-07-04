@@ -106,10 +106,10 @@ def test_no_due_error_keeps_system_untouched(client, engine, captured):
 # ── 3. 场景模式 → 小节拼在场景提示词之后 ─────────────────────────────
 def test_script_mode_appends_section_after_script_prompt(client, engine, captured):
     seed_error(engine, NAIVE_NOW - timedelta(hours=1))
-    script = get_script("b1")
+    script = get_script("l5-interview")
     assert script is not None
 
-    post_chat(client, script_id="b1")
+    post_chat(client, script_id="l5-interview")
 
     system = captured["system"]
     assert system.startswith(build_script_system_prompt(script))  # 底座换成场景版

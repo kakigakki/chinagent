@@ -1,6 +1,7 @@
-"""场景脚本业务（M1）：脚本库数据 + 查询 + 「脚本引擎」。
+"""场景脚本业务（M1 起，M5 重构）：脚本库数据 + 查询 + 「脚本引擎」。
 
-- 脚本库：把 docs/script-library-starter.md 的 6 个起步脚本「落成数据」（写死在这里，不上数据库）。
+- 脚本库：内置 12 个脚本（每个 HSK 等级 2 个，难度阶梯递增），「落成数据」写死在这里，不上数据库。
+  M5 Part A 把原来 6 个（散乱等级）重排成「按 HSK 1~6 各 2 个」，并给 Script 加 hsk_level 字段分组。
 - 查询：list_scripts() 给前端列清单、get_script(id) 按 id 取一个。
 - 引擎 build_script_system_prompt()：把当前脚本**动态拼进系统提示词**，让小梅扮演角色、
   按节点推进、按用户水平升降档。M3.1 起支持**显式 beat 指针**（beat_index）：
@@ -17,84 +18,19 @@
 from app.prompts import TUTOR_SYSTEM_PROMPT
 from app.schemas.script import Beat, Script
 
-# ── 起步脚本库（6 个）──────────────────────────────────────────────
+# ── 内置脚本库（12 个：每个 HSK 等级 2 个，难度随等级递增）──────────────
+# 排列约定：按 hsk_level 升序、每级相邻两个成对。id 里 d1 保留给 L1 便利店（少动测试）。
+# 每个脚本填全 Script 全部字段，beats 约 4 个，粒度对齐原 d1/b1。
+# 难度阶梯：L1 极简短句 → L6 抽象长句 / 协商 / 交换观点。
 _SCRIPTS: list[Script] = [
-    # 🟦 商务 B1
-    Script(
-        id="b1",
-        title="自我介绍 & 交换名片",
-        category="business",
-        level_range="HSK 3-4",
-        goal="向初次见面的中国客户做自我介绍并交换名片",
-        roles="AI = 中国客户「王经理」；用户 = 来访的日本商务人士",
-        target_points=["贵姓 / 请多关照", "量词「张 / 位」", "助词「了」", "敬语表达"],
-        interference_notes="名刺(JP) → 中文是「名片」；経理(JP=会计) → 中文「经理」是 manager",
-        beats=[
-            Beat(
-                intent="开场寒暄、互相认识",
-                ai_prompt="主动问候并自我介绍（我是王经理）",
-                expect="用户回问候 + 报上公司 / 姓名",
-            ),
-            Beat(
-                intent="交换名片",
-                ai_prompt="请求交换名片：方便交换一下名片吗？",
-                expect="用户用「这是我的名片，请多关照」之类的说法",
-            ),
-            Beat(
-                intent="了解对方业务",
-                ai_prompt="就用户公司的业务追问一句",
-                expect="用户简单介绍自己公司的业务",
-            ),
-            Beat(
-                intent="收尾",
-                ai_prompt="寒暄并约下次见面",
-                expect="用户礼貌回应、表达期待",
-            ),
-        ],
-        branches="用户卡住 → 给两个选项式问法；答得好 → 追加「您是第一次来中国吗？」拓展话题",
-        success="完成 问候 → 交换名片 → 一句业务介绍",
-    ),
-    # 🟦 商务 B2
-    Script(
-        id="b2",
-        title="电话 / 视频里敲定会议时间",
-        category="business",
-        level_range="HSK 4-5",
-        goal="与客户协商一个双方都方便的会议时间",
-        roles="AI = 客户；用户 = 提议方",
-        target_points=["时间表达", "方便 / 不方便", "改约「要不…」", "确认「那就这么定了」"],
-        interference_notes="都合(JP) → 中文说「方便 / 时间」；予定(JP) → 中文「安排 / 计划」",
-        beats=[
-            Beat(
-                intent="发起约会议",
-                ai_prompt="等用户提出想约会议",
-                expect="用户提出想约一个会议时间",
-            ),
-            Beat(
-                intent="制造时间冲突",
-                ai_prompt="说原时间不方便，给出冲突的理由",
-                expect="用户理解并重新提议时间",
-            ),
-            Beat(
-                intent="协商新时间",
-                ai_prompt="对新提议表态（接受或再调整）",
-                expect="用户给出可行的新时间",
-            ),
-            Beat(
-                intent="确认",
-                ai_prompt="复述并确认最终时间",
-                expect="用户复述确认「那就这么定了」",
-            ),
-        ],
-        branches="用户水平高 → 临时再改一次时间增加难度；卡住 → 直接给两个时间二选一",
-        success="双方确认了一个具体时间并复述确认",
-    ),
-    # 🟩 日常 D1（入门友好）
+    # ═══ HSK 1 ═══════════════════════════════════════════════════════
+    # L1-① 便利店买水（daily）——入门友好，id 保留为 d1
     Script(
         id="d1",
         title="在便利店买东西",
         category="daily",
-        level_range="HSK 1-2",
+        hsk_level=1,
+        level_range="HSK 1",
         goal="在便利店买水和点心并结账",
         roles="AI = 店员；用户 = 顾客",
         target_points=["多少钱", "量词「瓶 / 个」", "这个 / 那个", "扫码 / 付现"],
@@ -116,11 +52,110 @@ _SCRIPTS: list[Script] = [
         branches="超简单档 → 给提示词；进阶 → 说「这个买二送一哦」诱导用户应对促销",
         success="完成 问价 → 下单 → 结账",
     ),
-    # 🟩 日常 D2
+    # L1-② 打招呼·自我介绍（social）——最基础的见面寒暄
     Script(
-        id="d2",
-        title="跟朋友约周末",
+        id="l1-hello",
+        title="打招呼·自我介绍",
+        category="social",
+        hsk_level=1,
+        level_range="HSK 1",
+        goal="第一次见面，用最简单的话打招呼并互相认识",
+        roles="AI = 刚认识的中国朋友「小王」；用户 = 初次见面的人",
+        target_points=["你好 / 你叫什么名字", "我叫…", "我是日本人", "认识你很高兴"],
+        interference_notes="名前(JP) → 中文「名字」；日本語里省主语习惯 → 中文要说出「我」「你」",
+        beats=[
+            Beat(intent="打招呼", ai_prompt="主动说「你好」并问对方好", expect="用户回「你好」"),
+            Beat(
+                intent="问名字",
+                ai_prompt="问「你叫什么名字？」",
+                expect="用户说「我叫…」",
+            ),
+            Beat(
+                intent="说来自哪里",
+                ai_prompt="问对方是哪国人 / 从哪来",
+                expect="用户说「我是日本人」之类",
+            ),
+            Beat(
+                intent="收尾",
+                ai_prompt="说「认识你很高兴」",
+                expect="用户回应「认识你很高兴」",
+            ),
+        ],
+        branches="卡住 → 拆成一问一答、给示范短句；答得好 → 追问「你今年多大？」再练一句",
+        success="完成 打招呼 → 报名字 → 说来自哪里",
+    ),
+    # ═══ HSK 2 ═══════════════════════════════════════════════════════
+    # L2-① 餐厅点菜（daily）
+    Script(
+        id="l2-order",
+        title="在餐厅点菜",
         category="daily",
+        hsk_level=2,
+        level_range="HSK 2",
+        goal="在餐厅看菜单、点两三个菜和一杯饮料",
+        roles="AI = 服务员；用户 = 顾客",
+        target_points=["我要 / 来一个", "量词「份 / 碗 / 杯」", "好吃 / 辣不辣", "买单"],
+        interference_notes="注文(JP) → 中文「点菜 / 点」；勘定(JP) → 「买单 / 结账」",
+        beats=[
+            Beat(intent="入座招呼", ai_prompt="服务员招呼、递菜单", expect="用户回应、要看菜单"),
+            Beat(
+                intent="推荐 / 问菜",
+                ai_prompt="回答用户问的「这个辣不辣 / 好吃吗」",
+                expect="用户问某个菜怎么样",
+            ),
+            Beat(
+                intent="点菜",
+                ai_prompt="记下用户点的菜和数量",
+                expect="用户用「我要 / 来一份…」点菜",
+            ),
+            Beat(
+                intent="买单",
+                ai_prompt="上菜后用户要买单，报总价",
+                expect="用户说「买单 / 多少钱」",
+            ),
+        ],
+        branches="卡住 → 给两个菜二选一；进阶 → 说「那个菜卖完了」逼用户改点别的",
+        success="完成 点菜 → 确认 → 买单",
+    ),
+    # L2-② 问路（travel）
+    Script(
+        id="l2-ask",
+        title="向路人问路",
+        category="travel",
+        hsk_level=2,
+        level_range="HSK 2",
+        goal="拦住路人，问去某个地方怎么走",
+        roles="AI = 热心路人；用户 = 游客",
+        target_points=["…怎么走", "方向「往前 / 左拐 / 右拐」", "远不远", "谢谢"],
+        interference_notes="道(JP=みち)→ 中文「路」；駅(JP)→ 中文「车站 / 地铁站」",
+        beats=[
+            Beat(
+                intent="拦人开口",
+                ai_prompt="路人停下、等用户问",
+                expect="用户礼貌拦住路人（请问…）",
+            ),
+            Beat(
+                intent="问怎么走",
+                ai_prompt="用简单方位词回答怎么走",
+                expect="用户问「去…怎么走」",
+            ),
+            Beat(
+                intent="确认远近",
+                ai_prompt="回答远不远、要走多久",
+                expect="用户问「远不远 / 要走多久」",
+            ),
+            Beat(intent="道谢", ai_prompt="回应用户的道谢", expect="用户说「谢谢」"),
+        ],
+        branches="卡住 → 放慢 + 配「往前走、然后左拐」拆步；进阶 → 说「有点远，坐地铁吧」引出交通词",
+        success="问清 方向 → 远近 → 道谢",
+    ),
+    # ═══ HSK 3 ═══════════════════════════════════════════════════════
+    # L3-① 跟朋友约周末（social）
+    Script(
+        id="l3-weekend",
+        title="跟朋友约周末",
+        category="social",
+        hsk_level=3,
         level_range="HSK 3",
         goal="和朋友商量周末一起做什么",
         roles="AI = 中国朋友；用户 = 朋友",
@@ -139,12 +174,46 @@ _SCRIPTS: list[Script] = [
         branches="进阶 → AI 对用户的提议不感兴趣，逼用户换一个；卡住 → 给选项",
         success="约定了 活动 + 时间 + 地点",
     ),
-    # 🟧 旅游 T1
+    # L3-② 药店买感冒药（daily）
     Script(
-        id="t1",
+        id="l3-pharmacy",
+        title="在药店买感冒药",
+        category="daily",
+        hsk_level=3,
+        level_range="HSK 3",
+        goal="描述感冒症状，请店员推荐并买对药",
+        roles="AI = 药店店员；用户 = 感冒的顾客",
+        target_points=["描述症状「头疼 / 发烧 / 咳嗽」", "有点儿…", "怎么吃 / 一天几次", "副作用"],
+        interference_notes="風邪(JP) → 中文「感冒」；薬(JP)→「药」；病院(JP=医院)→「医院」",
+        beats=[
+            Beat(
+                intent="说来意",
+                ai_prompt="店员招呼、问哪里不舒服",
+                expect="用户说自己感冒了",
+            ),
+            Beat(
+                intent="描述症状",
+                ai_prompt="追问具体症状（发烧吗 / 咳嗽吗）",
+                expect="用户描述头疼 / 发烧 / 咳嗽等",
+            ),
+            Beat(
+                intent="推荐药",
+                ai_prompt="推荐一种药、说明怎么吃",
+                expect="用户问「怎么吃 / 一天几次」",
+            ),
+            Beat(intent="买单", ai_prompt="报价、收钱、叮嘱多喝水", expect="用户付钱并道谢"),
+        ],
+        branches="卡住 → 给「头疼吗？咳嗽吗？」逐项问；进阶 → 提醒「这个吃了会困」引出副作用词",
+        success="完成 说症状 → 拿到合适的药 → 问清吃法",
+    ),
+    # ═══ HSK 4 ═══════════════════════════════════════════════════════
+    # L4-① 酒店入住（travel）
+    Script(
+        id="l4-hotel",
         title="酒店入住 Check-in",
         category="travel",
-        level_range="HSK 2-3",
+        hsk_level=4,
+        level_range="HSK 4",
         goal="在酒店前台办理入住",
         roles="AI = 前台；用户 = 旅客",
         target_points=["预订 / 护照", "房型「单人间 / 双人间」", "几晚", "押金", "助词「了」"],
@@ -170,35 +239,193 @@ _SCRIPTS: list[Script] = [
         branches="进阶 → 说「您预订的房型满了，给您升级 / 换房」处理突发；卡住 → 放慢 + 提示",
         success="完成 核对 → 拿到房卡",
     ),
-    # 🟧 旅游 T2
+    # L4-② 电话改约时间（social）
     Script(
-        id="t2",
-        title="问路 + 打车",
-        category="travel",
-        level_range="HSK 2-3",
-        goal="问路去某地，并打车前往",
-        roles="AI = 路人，然后 = 出租车司机；用户 = 游客",
-        target_points=["怎么走", "方向「往前 / 左拐」", "远不远", "「到…多少钱」", "师傅"],
-        interference_notes="運転手(JP) → 中文常称「师傅」；切符(JP=票) → 打车不用，但易误用",
+        id="l4-reschedule",
+        title="打电话改约时间",
+        category="social",
+        hsk_level=4,
+        level_range="HSK 4",
+        goal="临时有事，打电话跟对方把约好的时间改到另一个时间",
+        roles="AI = 约好碰面的朋友 / 熟人；用户 = 需要改约的一方",
+        target_points=["不好意思 / 临时有事", "方便 / 不方便", "改到「要不…」", "「那就这么定了」"],
+        interference_notes="都合(JP) → 中文「方便 / 时间」；予定(JP) → 「安排 / 计划」",
         beats=[
             Beat(
-                intent="问路",
-                ai_prompt="路人回答怎么走，并说有点远、建议打车",
-                expect="用户拦住路人、问去某地怎么走",
+                intent="致歉起话头",
+                ai_prompt="接电话、问什么事",
+                expect="用户说「不好意思，临时有事」",
             ),
             Beat(
-                intent="打车上车",
-                ai_prompt="切换成司机，等用户上车说目的地",
-                expect="用户打车、告诉司机目的地",
+                intent="提出改约",
+                ai_prompt="表示理解、问改到什么时候",
+                expect="用户提议一个新时间",
             ),
             Beat(
-                intent="确认价格 / 到达",
-                ai_prompt="报大概价格 / 确认到达",
-                expect="用户确认价格、到达目的地",
+                intent="协商",
+                ai_prompt="说那个时间不太方便、给出冲突",
+                expect="用户再退一步给新时间",
+            ),
+            Beat(intent="确认", ai_prompt="复述并确认最终时间", expect="用户复述「那就这么定了」"),
+        ],
+        branches="进阶 → 再改一次时间加难度；卡住 → 直接给两个时间二选一",
+        success="双方确认了一个新的具体时间并复述确认",
+    ),
+    # ═══ HSK 5 ═══════════════════════════════════════════════════════
+    # L5-① 面试·自我介绍与经历（business）
+    Script(
+        id="l5-interview",
+        title="面试·自我介绍与经历",
+        category="business",
+        hsk_level=5,
+        level_range="HSK 5",
+        goal="在面试里做自我介绍、讲清工作经历和应聘动机",
+        roles="AI = 面试官；用户 = 应聘者",
+        target_points=["负责 / 从事", "「之所以…是因为」", "优势 / 擅长", "举例说明"],
+        interference_notes="経験(JP) → 中文「经历 / 经验」；応募(JP) → 「应聘」；面接(JP) → 「面试」",
+        beats=[
+            Beat(
+                intent="开场自我介绍",
+                ai_prompt="请对方先做个自我介绍",
+                expect="用户较完整地介绍姓名、背景",
+            ),
+            Beat(
+                intent="追问经历",
+                ai_prompt="针对某段经历追问「具体负责什么」",
+                expect="用户展开讲一段工作 / 项目经历",
+            ),
+            Beat(
+                intent="问动机",
+                ai_prompt="问「为什么想来我们公司」",
+                expect="用户说明应聘动机（之所以…是因为…）",
+            ),
+            Beat(
+                intent="收尾提问",
+                ai_prompt="问对方还有没有想了解的",
+                expect="用户反问一个得体的问题",
             ),
         ],
-        branches="进阶 → 司机说那条路堵车建议绕路，用户需应对；卡住 → 用简单方位词 + 手势式描述",
-        success="问到路 + 成功打车说清目的地",
+        branches="进阶 → 追问「你最大的缺点是什么」压力提问；卡住 → 拆成「先说你做过什么，再说结果」",
+        success="完成 自我介绍 → 讲清一段经历 → 说明动机",
+    ),
+    # L5-② 跟朋友聊一部电影（interest）
+    Script(
+        id="l5-movie",
+        title="跟朋友聊一部电影",
+        category="interest",
+        hsk_level=5,
+        level_range="HSK 5",
+        goal="和朋友分享并讨论一部最近看的电影，说出感受和看法",
+        roles="AI = 爱看电影的中国朋友；用户 = 朋友",
+        target_points=[
+            "剧情 / 主角 / 结局",
+            "「觉得…」表达感受",
+            "推荐 / 值得一看",
+            "「虽然…但是…」",
+        ],
+        interference_notes="映画(JP) → 中文「电影」；感想(JP) → 中文常说「感受 / 看法」；主人公(JP)→「主角」",
+        beats=[
+            Beat(
+                intent="起话题",
+                ai_prompt="问对方最近看了什么电影",
+                expect="用户说出一部电影并简述剧情",
+            ),
+            Beat(
+                intent="谈感受",
+                ai_prompt="问「你觉得怎么样」",
+                expect="用户表达喜欢 / 不喜欢及理由",
+            ),
+            Beat(
+                intent="交换看法",
+                ai_prompt="给出一个不同的看法，制造小分歧",
+                expect="用户回应、用「虽然…但是…」辩护自己的观点",
+            ),
+            Beat(
+                intent="推荐收尾",
+                ai_prompt="问值不值得看",
+                expect="用户给出推荐与否的结论",
+            ),
+        ],
+        branches="进阶 → AI 唱反调逼用户论证；卡住 → 给「你喜欢主角吗？结局呢？」分点引导",
+        success="完成 介绍电影 → 说清感受 → 交换一次看法",
+    ),
+    # ═══ HSK 6 ═══════════════════════════════════════════════════════
+    # L6-① 工作会议·协商方案（business）
+    Script(
+        id="l6-meeting",
+        title="工作会议·协商方案",
+        category="business",
+        hsk_level=6,
+        level_range="HSK 6",
+        goal="在会议上就一个方案与对方协商，处理分歧并推动达成一致",
+        roles="AI = 持不同意见的同事 / 客户；用户 = 提案方",
+        target_points=["提出方案「我建议…」", "「考虑到…」权衡", "让步「可以适当…」", "达成共识"],
+        interference_notes="検討(JP) → 中文「考虑 / 研究」；提案(JP) → 中文也用「提案 / 方案」但搭配不同；折衷→「折中」",
+        beats=[
+            Beat(
+                intent="陈述方案",
+                ai_prompt="请用户先说明方案",
+                expect="用户较完整地提出方案和理由",
+            ),
+            Beat(
+                intent="提出异议",
+                ai_prompt="就成本 / 时间提出反对意见",
+                expect="用户回应质疑、为方案辩护",
+            ),
+            Beat(
+                intent="协商折中",
+                ai_prompt="坚持一部分、松动一部分，寻求折中",
+                expect="用户提出让步或折中方案",
+            ),
+            Beat(
+                intent="达成共识",
+                ai_prompt="总结双方一致的部分",
+                expect="用户复述确认结论和下一步",
+            ),
+        ],
+        branches="进阶 → 再抛一个新顾虑逼用户临场应变；卡住 → 引导「先说说你最担心哪一点」聚焦",
+        success="完成 陈述方案 → 处理异议 → 达成一个双方接受的结论",
+    ),
+    # L6-② 就一个社会话题交换看法（interest）
+    Script(
+        id="l6-topic",
+        title="就一个社会话题交换看法",
+        category="interest",
+        hsk_level=6,
+        level_range="HSK 6",
+        goal="围绕一个社会话题（如远程办公、少子化）有条理地表达观点并回应反驳",
+        roles="AI = 观点相反的谈话对象；用户 = 表达己见的一方",
+        target_points=[
+            "「一方面…另一方面…」",
+            "举例 / 数据支撑",
+            "反驳「未必 / 不见得」",
+            "「总的来说」总结",
+        ],
+        interference_notes="議論(JP) → 中文「讨论 / 争论」；問題(JP)→ 语境里常是「话题 / 问题」；立場→「立场」",
+        beats=[
+            Beat(
+                intent="抛出话题",
+                ai_prompt="提出一个社会话题并问对方看法",
+                expect="用户表明立场并给出主要理由",
+            ),
+            Beat(
+                intent="要求论证",
+                ai_prompt="追问「有什么依据 / 例子」",
+                expect="用户用例子或数据支撑观点",
+            ),
+            Beat(
+                intent="反驳",
+                ai_prompt="提出相反观点进行反驳",
+                expect="用户回应反驳、承认部分同时坚持核心",
+            ),
+            Beat(
+                intent="总结",
+                ai_prompt="邀请对方做个小结",
+                expect="用户用「总的来说」收束观点",
+            ),
+        ],
+        branches="进阶 → 步步紧逼要求界定概念；卡住 → 引导「先说你支持还是反对，再说一个理由」",
+        success="完成 表明立场 → 举例论证 → 回应一次反驳 → 总结",
     ),
 ]
 

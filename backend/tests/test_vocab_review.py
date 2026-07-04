@@ -111,9 +111,9 @@ def test_free_chat_injects_vocab_section(client, engine, captured):
 # ── 3. 场景模式 → 不注入生词小节 ─────────────────────────────────────
 def test_script_mode_does_not_inject_vocab(client, engine, captured):
     seed_vocab(engine, NAIVE_NOW - timedelta(hours=1))  # 就算有到期生词
-    assert get_script("b1") is not None
+    assert get_script("l5-interview") is not None
 
-    post_chat(client, script_id="b1")
+    post_chat(client, script_id="l5-interview")
 
     # 场景模式：生词小节绝不出现（beat/纠错已占满）。
     assert "生词复现" not in captured["system"]

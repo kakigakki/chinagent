@@ -5,6 +5,8 @@ export const CATEGORY_LABELS: Record<ScriptCategory, string> = {
   business: '💼 商务',
   daily: '☕ 日常',
   travel: '🧳 旅游',
+  social: '🗣️ 社交',
+  interest: '💡 兴趣',
   custom: '✏️ 自定义',
 }
 
@@ -13,5 +15,7 @@ export const CATEGORY_EMOJI: Record<ScriptCategory, string> = {
   business: '💼',
   daily: '☕',
   travel: '🧳',
+  social: '🗣️',
+  interest: '💡',
   custom: '✏️',
 }
