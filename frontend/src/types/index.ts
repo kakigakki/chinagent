@@ -27,6 +27,13 @@ export interface ErrorRecord {
   explanation: string // 为什么错（日语解释）
 }
 
+// POST /detect 的解析结果（对应后端 DetectResponse，errorApi 已转成 camelCase）。
+// beatCompleted：场景模式下「当前节点完成了吗」的判定；无场景时是 null。
+export interface DetectResult {
+  errors: ErrorRecord[]
+  beatCompleted: boolean | null
+}
+
 // ── 错误记忆（M3，对应后端 schemas/error.py 的 StoredErrorOut）────────
 // SRS 掌握度三态：待复习 → 巩固中 → 已掌握。
 export type MasteryState = 'to_review' | 'learning' | 'mastered'

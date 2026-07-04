@@ -11,8 +11,20 @@ import { useChat } from '@/composables/useChat'
 import { useScripts } from '@/composables/useScripts'
 import type { Script, StoredErrorOut } from '@/types'
 
-const { messages, input, isLoading, error, scriptId, errorsByIndex, send, startScript, exitScript } =
-  useChat()
+const {
+  messages,
+  input,
+  isLoading,
+  error,
+  scriptId,
+  beatIndex,
+  hskLevel,
+  errorsByIndex,
+  send,
+  startScript,
+  exitScript,
+  setHskLevel,
+} = useChat()
 const { scripts, loading: scriptsLoading, error: scriptsError, load } = useScripts()
 
 // 进页面就把脚本列表拉好（选择面板要用）。
@@ -67,9 +79,12 @@ async function openWeakness() {
     <ChatHeader
       :active-script="activeScript"
       :loading="isLoading"
+      :beat-index="beatIndex"
+      :hsk-level="hskLevel"
       @open-picker="openPicker"
       @exit-script="onExit"
       @open-weakness="openWeakness"
+      @update-hsk="setHskLevel"
     />
 
     <!-- 选择面板 / 弱点面板 / 消息区 三选一（两个面板互斥，都关着才显示对话） -->

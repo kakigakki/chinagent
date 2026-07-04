@@ -23,3 +23,10 @@ class ChatRequest(BaseModel):
     messages: list[Message] = Field(min_length=1)
     # 可选脚本 id：带上就进入「场景脚本模式」，不带(None)就是自由聊天 / 普通识别。📘[手册:②⑩]
     script_id: str | None = None
+    # M3.1：场景 beat 指针（第几个节点，从 0 起）。指针由**前端持有**、随每次请求往返——
+    # 后端保持无状态（和对话历史同一哲学）。None = 不用指针（自由聊天 / 兼容旧行为）。
+    # Field(ge=0)：负数在校验层直接 422，不让它流进节点取值逻辑。
+    beat_index: int | None = Field(default=None, ge=0)
+    # M3.1：用户自报的 HSK 档位（1~6），升降档的第一个真实信号。前端存 localStorage 随请求带上；
+    # None = 用户没设置（prompt 不注入，行为和以前一致）。
+    hsk_level: int | None = Field(default=None, ge=1, le=6)

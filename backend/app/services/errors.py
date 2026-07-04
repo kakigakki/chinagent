@@ -5,6 +5,8 @@
 
 M3-d 起支持带「待复现清单」（checklist）：识别之余顺带判定用户是否正确用上了清单里的点
 （判定结果 → SRS 升级）。清单挂在这次调用上而不是单独再调一次 LLM——省一次调用成本。
+M3.1 起还能带「当前场景节点」（beat）：顺带判定用户是否完成了节点期待（beat_completed
+→ 前端推进 beat 指针）。同样搭这次调用的便车，零新增成本。
 
 数据形状(ErrorRecord/ErrorList/DetectOutput) 在 app/schemas/error.py。
 
@@ -15,12 +17,14 @@ from app.llm import complete_structured
 from app.models.error import StoredError
 from app.prompts import build_detect_prompt
 from app.schemas.error import DetectOutput, ErrorList
+from app.schemas.script import Beat
 
 
 def detect_errors(
     messages: list[dict],
     user_id: str | None = None,
     checklist: list[StoredError] | None = None,
+    beat: Beat | None = None,
 ) -> DetectOutput:
     """对 messages（含最近一条用户发言）做错误识别，返回经过校验的 DetectOutput。
 
@@ -28,16 +32,17 @@ def detect_errors(
     instructor 负责生成 schema、解析、Pydantic 校验、失败重试。
     user_id 仅用于把这次调用归到对应用户的 Langfuse trace（可选）。
 
-    双路径（按 checklist 有无切换，别给 nano 加白工）：
-    - 清单为空 → 原 prompt + ErrorList：和 M2.9 完全一致，不逼模型输出 reviews 字段。
-    - 清单非空 → 追加清单的 prompt + DetectOutput：多要一份「答对判定」。
+    双路径（按 checklist / beat 有无切换，别给小模型加白工）：
+    - 都没有 → 原 prompt + ErrorList：和 M2.9 完全一致，不逼模型输出 reviews/beat_completed。
+    - 任一存在 → 追加对应小节的 prompt + DetectOutput：多要「答对判定」和/或「节点判定」。
 
-    出错兜底：识别只是"锦上添花"，任何异常都不该让主流程崩，所以兜底成空结果。📘[手册:⑬]
+    出错兜底：识别只是"锦上添花"，任何异常都不该让主流程崩，所以兜底成空结果
+    （beat_completed 也兜成 None：宁可这轮不推进指针，也别乱推进）。📘[手册:⑬]
     """
     checklist = checklist or []
-    prompt = build_detect_prompt(checklist)
+    prompt = build_detect_prompt(checklist, beat)
     try:
-        if checklist:
+        if checklist or beat is not None:
             return complete_structured(messages, prompt, DetectOutput, user_id=user_id)
         # 老路径返回的是 ErrorList，统一包装成 DetectOutput（reviews 默认空），调用方形状唯一。
         result = complete_structured(messages, prompt, ErrorList, user_id=user_id)

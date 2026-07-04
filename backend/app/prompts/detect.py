@@ -2,10 +2,13 @@
 
 M3-d 起识别器多了一个顺带任务：给它一份该用户「到期该复习」的错误点清单，
 让它判定最后一条用户消息有没有**正确用上**清单里的点（答对 → SRS 升级）。
-清单为空时用原 prompt 原文，不给小模型加任何多余负担——组装逻辑见 build_detect_prompt()。
+M3.1 起再搭一个便车：场景模式下附上「当前节点的期待」，让它顺带判定用户是否完成了
+该节点（beat_completed → 前端推进 beat 指针）。都挂在同一次调用上，零新增 LLM 成本。
+清单为空、无节点时用原 prompt 原文，不给小模型加任何多余负担——组装逻辑见 build_detect_prompt()。
 """
 
 from app.models.error import StoredError
+from app.schemas.script import Beat
 
 ERROR_DETECT_PROMPT = """\
 你是一个面向「日本人学中文」的中文错误识别器。你的唯一任务是：找出用户中文表达里的错误，
@@ -55,24 +58,33 @@ ERROR_DETECT_PROMPT = """\
 """
 
 
-def build_detect_prompt(checklist: list[StoredError]) -> str:
+def build_detect_prompt(checklist: list[StoredError], beat: Beat | None = None) -> str:
     """组装识别器的 system prompt：清单为空 → 原文不变；非空 → 追加「待复现清单」小节。
 
     清单来自 error_store.due_errors()（该用户到期该复习的错误点）。追加的小节让模型
     在识别错误之余，顺带判定「最后一条用户消息有没有正确用上清单里的点」——
     判定结果走 DetectOutput.reviews 回来，由路由转成 SRS 升级（答对 → 间隔拉长）。
-    """
-    if not checklist:
-        return ERROR_DETECT_PROMPT  # 零注入：和 M2.9 的行为逐字一致
 
+    beat 非 None（M3.1 场景模式）→ 再追加「场景节点判定」小节：判定最后一条用户消息
+    是否完成了当前节点的期待（beat_completed → 前端据此推进 beat 指针）。
+    beat=None 时输出和以前**逐字一致**——evals 黄金集走的就是这条零场景路径，不能动。
+    """
+    prompt = ERROR_DETECT_PROMPT  # 零注入起点：清单、节点都没有时原文返回，和 M2.9 逐字一致
+    if checklist:
+        prompt += _checklist_section(checklist)
+    if beat is not None:
+        prompt += _beat_section(beat)
+    return prompt
+
+
+def _checklist_section(checklist: list[StoredError]) -> str:
+    """「待复现清单」小节（M3-d）：让模型顺带判定清单各点是否被正确用上。"""
     # 每条一行：编号 + 该点的正确说法 + 类型。编号从 1 起，模型用它填 reviews.item。📘[手册:⑰]
     lines = "\n".join(
         f"{i}. 正确说法「{row.correction}」（类型 {row.type}）"
         for i, row in enumerate(checklist, start=1)
     )
-    return (
-        ERROR_DETECT_PROMPT
-        + f"""
+    return f"""
 # 待复现清单（额外任务：判定 reviews）
 下面是这个用户之前犯过、现在正被复习的错误点。除了识别错误，你还要对清单里的**每一条**
 判定：**最后一条用户消息**里用户是否正确使用了该点。判定规则：
@@ -89,4 +101,19 @@ def build_detect_prompt(checklist: list[StoredError]) -> str:
 清单：
 {lines}
 """
-    )
+
+
+def _beat_section(beat: Beat) -> str:
+    """「场景节点判定」小节（M3.1）：判定用户是否完成了当前节点的期待。
+
+    判定标准故意放宽（意思到了就算）：节点期待是「方向」不是「标准答案」，
+    卡得太死会让指针永远推不动，用户被困在同一个节点。
+    """
+    return f"""
+# 场景节点判定（额外任务：判定 beat_completed）
+用户正在进行一个场景对话练习。当前节点期待用户做到：{beat.expect}。
+请判断**最后一条用户消息**是否大致完成了这个期待——不要求完美措辞，
+有小错误也没关系，**意思到了就算完成**：
+- 完成了 → beat_completed: true
+- 还没完成（答非所问、明显卡住、完全没碰到期待的内容）→ beat_completed: false
+"""

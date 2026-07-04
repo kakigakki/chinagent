@@ -60,8 +60,8 @@ def seed_due_error(engine) -> str:
 
 
 def fake_detect(result: DetectOutput):
-    """造一个"返回固定结果"的 detect_errors 替身（签名和真函数对齐）。"""
-    return lambda msgs, user_id, checklist=None: result
+    """造一个"返回固定结果"的 detect_errors 替身（签名和真函数对齐，含 M3.1 的 beat）。"""
+    return lambda msgs, user_id, checklist=None, beat=None: result
 
 
 def get_row(engine) -> StoredError:

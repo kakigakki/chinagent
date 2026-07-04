@@ -3,8 +3,10 @@
 - 脚本库：把 docs/script-library-starter.md 的 6 个起步脚本「落成数据」（写死在这里，不上数据库）。
 - 查询：list_scripts() 给前端列清单、get_script(id) 按 id 取一个。
 - 引擎 build_script_system_prompt()：把当前脚本**动态拼进系统提示词**，让小梅扮演角色、
-  按节点推进、按用户水平升降档。本期采用**无状态**做法——把完整脚本+对话历史交给 LLM，
-  由它自己根据历史判断进行到哪一步（显式 beat 状态机留作后续增强）。
+  按节点推进、按用户水平升降档。M3.1 起支持**显式 beat 指针**（beat_index）：
+  指针由前端持有、随请求往返，prompt 只注入「当前节点 + 下一节点预告」——
+  推进判断从「LLM 读全部导演笔记自己猜」换成「代码管指针」（生硬感的结构性根源）。
+  beat_index=None 时保持 M1 的无状态老行为（全 beats + 自己判断进度），CLI/旧调用不破坏。
 
 数据形状(Beat/Script) 在 app/schemas/script.py。
 
@@ -224,16 +226,46 @@ _DEFAULT_ADAPT_RULES = """\
 - 用户水平明显高于本脚本 → 跳过基础节点，直接进阶分支。"""
 
 
-def build_script_system_prompt(script: Script) -> str:
-    """把一个脚本渲染成「场景版系统提示词」= 基础人格 + 本场景任务说明。"""
+# 「保持角色」小节：三种形态共用（它不随节点变化）。单独抽出来是为了保证
+# None 形态的输出和 M1 时代**逐字一致**——这段的每个字都不能动。
+_ROLE_RULES_SECTION = """
+
+## 保持角色（最重要！）
+一条总原则：**你说出口的每个字，都必须是剧中角色（王经理/店员/前台…）会亲口说出来的话**，
+并且像真人口语——纯文本，不加粗、不列清单。
+反例（真人不会这样说话）：❌「（微笑着等您）」这类旁白动作、❌「ヒント：/提示：」这类标记、
+❌「接下来我会问您…」这类报幕。
+想帮卡住的用户，就用角色自己的口吻自然地帮（店员主动给两个选项、客户好奇地追问），
+绝不跳出角色当老师。正式纠错由系统的纠错卡负责，不归你管。"""
+
+
+def build_script_system_prompt(script: Script, beat_index: int | None = None) -> str:
+    """把一个脚本渲染成「场景版系统提示词」= 基础人格 + 本场景任务说明。
+
+    beat_index 三种形态（M3.1）：
+    - None            → M1 老行为**逐字不变**：全部节点 + 「自己根据历史判断进度」（CLI/兼容）。
+    - 0 <= i < 节点数 → 只注入「当前节点(全量) + 下一节点(仅预告)」，进度由代码管——
+                        prompt 体积骤减，模型不用再猜进行到第几步。
+    - i >= 节点数     → 收尾模式：所有节点已完成，自然收尾 + 简短肯定用户表现。
+    """
+    points_text = "、".join(script.target_points)  # 用顿号拼成一行 📘[手册:⑯]
+    adapt_rules = script.adapt_rules or _DEFAULT_ADAPT_RULES  # 脚本自带优先，否则用通用 📘[手册:⑩]
+
+    if beat_index is None:
+        return _build_legacy_prompt(script, points_text, adapt_rules)
+    if beat_index >= len(script.beats):
+        return _build_wrapup_prompt(script, points_text)
+    return _build_beat_prompt(script, beat_index, points_text, adapt_rules)
+
+
+def _build_legacy_prompt(script: Script, points_text: str, adapt_rules: str) -> str:
+    """None 形态：M1 的无状态老渲染，输出必须与改造前**逐字一致**（有测试锁住）。"""
     # enumerate(序列, start=1)：遍历时连「序号」一起给出。📘[手册:⑰⑦]
     beat_lines = [
         f"{i}. [{b.intent}] AI大致：{b.ai_prompt}｜期待用户：{b.expect}"
         for i, b in enumerate(script.beats, start=1)
     ]
     beats_text = "\n".join(beat_lines)  # 用换行拼成一整段 📘[手册:⑯]
-    points_text = "、".join(script.target_points)
-    adapt_rules = script.adapt_rules or _DEFAULT_ADAPT_RULES  # 脚本自带优先，否则用通用 📘[手册:⑩]
 
     script_section = f"""
 
@@ -264,14 +296,91 @@ def build_script_system_prompt(script: Script) -> str:
 - 对话刚开始（用户还没进入角色时），由你**主动按第 1 个节点开场**，把用户带入场景。
 - 每一步只说"这一步该说的"，然后等用户回应，再根据其回答推进或升降档。
 - 你要**自己根据对话历史判断现在进行到第几步**，自然衔接，不要重复已完成的节点。
-- 完成所有节点后，自然收尾，并简短肯定用户这次的表现。
+- 完成所有节点后，自然收尾，并简短肯定用户这次的表现。"""
 
-## 保持角色（最重要！）
-一条总原则：**你说出口的每个字，都必须是剧中角色（王经理/店员/前台…）会亲口说出来的话**，
-并且像真人口语——纯文本，不加粗、不列清单。
-反例（真人不会这样说话）：❌「（微笑着等您）」这类旁白动作、❌「ヒント：/提示：」这类标记、
-❌「接下来我会问您…」这类报幕。
-想帮卡住的用户，就用角色自己的口吻自然地帮（店员主动给两个选项、客户好奇地追问），
-绝不跳出角色当老师。正式纠错由系统的纠错卡负责，不归你管。"""
+    return TUTOR_SYSTEM_PROMPT + script_section + _ROLE_RULES_SECTION
 
-    return TUTOR_SYSTEM_PROMPT + script_section
+
+def _scene_header(script: Script, points_text: str) -> str:
+    """场景元信息小节：指针两形态（当前节点 / 收尾）共用的开头。"""
+    return f"""
+
+# 当前场景任务（脚本驱动）
+你正在带用户完成一个**有目标的引导式场景练习**。请**扮演你的角色**，像真人一样自然演出，
+**不要把下面的节点 / 分支内容当台词念给用户**——它们是给你的导演笔记。
+
+- 场景：{script.title}（{script.category}）
+- 难度基准：{script.level_range}（可按用户表现在 ±1~2 档间弹性调整）
+- 你的目标：{script.goal}
+- 角色：{script.roles}
+- 本场景重点练 / 埋的点：{points_text}
+- 母语干扰提醒（日本人易错）：{script.interference_notes}"""
+
+
+def _build_beat_prompt(script: Script, beat_index: int, points_text: str, adapt_rules: str) -> str:
+    """指针形态：只注入「当前节点（全量）+ 下一节点（仅预告）」——省 token 的主要来源。
+
+    不再给全部节点概览，也删掉「自己判断进度」段：完成与否由 /detect 顺带判定、
+    代码推进指针（见 routers/errors.py），模型只管演好眼前这一步。
+    """
+    total = len(script.beats)
+    beat = script.beats[beat_index]
+
+    section = (
+        _scene_header(script, points_text)
+        + f"""
+
+## 当前节点（第 {beat_index + 1}/{total} 步）
+- 这一步要推进到：{beat.intent}
+- 你大致要说 / 问：{beat.ai_prompt}
+- 期待用户：{beat.expect}"""
+    )
+
+    # 下一节点只给 intent 当「衔接预告」：让当前节点的收梢自然指向下一步，但别提前演。
+    if beat_index + 1 < total:
+        section += f"""
+
+## 下一节点（预告，只为自然衔接，别提前演）
+- {script.beats[beat_index + 1].intent}"""
+
+    section += f"""
+
+## 自适应分支
+{script.branches}
+
+## 自适应升降档规则
+{adapt_rules}"""
+
+    # 「完成标志」只在最后一个节点给（前面的节点用不上，纯浪费 token）。
+    if beat_index == total - 1:
+        section += f"""
+
+## 完成标志
+{script.success}"""
+
+    section += """
+
+## 运行方式
+- 只演**当前节点**：把这一步该说的说完，就等用户回应。
+- 对话刚开始（用户还没进入角色时），由你按当前节点**主动开场**，把用户带入场景。
+- 节点是否完成由系统判定并推进，你**不用自己判断进度**，也不要重复之前节点的内容。"""
+
+    return TUTOR_SYSTEM_PROMPT + section + _ROLE_RULES_SECTION
+
+
+def _build_wrapup_prompt(script: Script, points_text: str) -> str:
+    """收尾形态（beat_index 越过最后一个节点）：没有节点任务了，自然收尾。
+
+    收尾不锁死：用户若继续聊，小梅以角色自由陪聊（base 人格仍在），不强制退出场景。
+    """
+    section = (
+        _scene_header(script, points_text)
+        + f"""
+
+## 场景收尾（所有节点已完成）
+本场景的全部节点都已经完成（完成标志：{script.success}）。请自然收尾：
+用角色的口吻结束这段互动，并用一两句话**简短肯定用户这次的表现**，不要再开新的节点任务。
+用户如果还想继续聊，就以你的角色自然陪聊即可。"""
+    )
+
+    return TUTOR_SYSTEM_PROMPT + section + _ROLE_RULES_SECTION

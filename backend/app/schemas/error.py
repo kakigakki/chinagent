@@ -61,13 +61,26 @@ class ReviewOutcome(BaseModel):
 
 
 class DetectOutput(ErrorList):
-    """detect 的完整输出 = 错误列表 + 清单判定。
+    """detect 的完整输出 = 错误列表 + 清单判定 + 场景节点判定（M3.1）。
 
-    继承 ErrorList（class 子类(父类) 📘[手册:⑪]）→ /detect 路由的 response_model 仍可以
-    是 ErrorList：FastAPI 序列化时会把多出来的 reviews 字段过滤掉，前端零改动。
+    继承 ErrorList（class 子类(父类) 📘[手册:⑪]）→ /detect 路由的 response_model
+    （DetectResponse，见下）序列化时会把多出来的 reviews 字段过滤掉。
     """
 
     reviews: list[ReviewOutcome] = []  # 清单为空时模型不用输出，默认空列表
+    # M3.1：最后一条用户消息是否完成了「当前场景节点的期待」（prompts/detect.py 的节点判定小节）。
+    # None = 这次调用没带节点（自由聊天 / 老路径），模型不用输出。
+    beat_completed: bool | None = None
+
+
+class DetectResponse(ErrorList):
+    """POST /detect 的对外响应形状 = 错误列表 + beat_completed（M3.1 起）。
+
+    和 DetectOutput 的区别：不含 reviews——判定结果只用于服务端 SRS 回写，
+    不外露给前端。前端拿 beat_completed 决定要不要把 beat 指针 +1。
+    """
+
+    beat_completed: bool | None = None  # 无场景时是 None，前端只认 true
 
 
 # ── M3-e：弱点仪表盘的数据形状（GET /errors 的响应）─────────────────

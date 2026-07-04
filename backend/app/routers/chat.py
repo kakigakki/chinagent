@@ -39,11 +39,18 @@ def chat_stream(
 
     # 底座提示词：带了 script_id 且能查到脚本 → 「场景版」；否则默认导师人格（自由聊天）。
     # M3-c 起改为路由层**显式**组装（不再传 None 让 llm 层兜底）——因为下面还要往上拼东西。
+    # M3.1：把前端持有的 beat 指针透传给脚本引擎——prompt 只注入当前+下一节点；
+    # 前端没发 beat_index（None）时引擎走 M1 老渲染，行为不变。
     base = TUTOR_SYSTEM_PROMPT
     if req.script_id:
         script = get_script(req.script_id)
         if script:
-            base = build_script_system_prompt(script)
+            base = build_script_system_prompt(script, req.beat_index)
+
+    # M3.1：用户自报的 HSK 档位（前端 localStorage 存的），给升降档一个真实基准。
+    # 放在路由层拼（和下面的 review 小节同层）——它和"哪个场景"无关，自由聊天也要注入。
+    if req.hsk_level:
+        base += f"\n\n## 用户自报水平：HSK {req.hsk_level}（升降档以此为基准档）"
 
     # M3-c 检索回灌：捞该用户「到期该复习」的错误点（最多 3 条），拼一段「薄弱点复现」
     # 小节让小梅不动声色地再考一次——这就是"小梅记得你的错"的核心体验。

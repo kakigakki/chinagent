@@ -133,7 +133,8 @@ def test_detect_returns_result_even_if_db_write_fails(client, monkeypatch):
     detected = DetectOutput(errors=[make_error()])
     # 路由是 `from ... import detect_errors` 导入的，要打它自己名字空间里的那份引用。
     monkeypatch.setattr(
-        "app.routers.errors.detect_errors", lambda msgs, user_id, checklist=None: detected
+        "app.routers.errors.detect_errors",
+        lambda msgs, user_id, checklist=None, beat=None: detected,
     )
 
     def boom(*args, **kwargs):

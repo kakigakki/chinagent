@@ -7,6 +7,8 @@ import type { ChatMessage } from '@/types'
 export interface StreamChatParams {
   messages: ChatMessage[] // 发给后端的会话历史
   scriptId: string | null // 场景脚本 id；null = 自由聊天
+  beatIndex: number | null // M3.1：场景 beat 指针（前端持有）；null = 无场景 / 旧行为
+  hskLevel: number | null // M3.1：用户自报 HSK 档位（1~6）；null = 未设置
   onText: (chunk: string) => void // 每收到一小段文本就回调一次
   onError?: (message: string) => void // 流中途出错（后端 SSE error 事件 / 未正常收尾）时回调
   signal?: AbortSignal // 可选：用于中断请求
@@ -16,11 +18,24 @@ export interface StreamChatParams {
 //   data: {"text": "..."}   → 正文增量，回调 onText
 //   data: {"error": "..."}  → 后端流中途出错（LLM 异常等），回调 onError
 //   data: [DONE]            → 正常结束标记；流关闭却没收到它 = 被异常截断，也按错误处理
-export async function streamChat({ messages, scriptId, onText, onError, signal }: StreamChatParams): Promise<void> {
+export async function streamChat({
+  messages,
+  scriptId,
+  beatIndex,
+  hskLevel,
+  onText,
+  onError,
+  signal,
+}: StreamChatParams): Promise<void> {
   const res = await apiFetch('/chat/stream', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages, script_id: scriptId }),
+    body: JSON.stringify({
+      messages,
+      script_id: scriptId,
+      beat_index: beatIndex,
+      hsk_level: hskLevel,
+    }),
     signal,
   })
   if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`)
