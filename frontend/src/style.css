@@ -40,7 +40,10 @@ body,
 /* M4.4 Step 3：纸面板——聊天流 / 弱点面板 / 场景选择面板共用的绘本纸卡外壳
    （深一度的纸 + 手绘描边 + 大圆角 + 软影）。tokens 之外零新色值。 */
 .paper-panel {
-  background: var(--paper-deep);
+  /* 半透明纸面 + 磨砂：桌面端浮在共享咖啡馆背景上时，透出一点场景（「桌上的一张纸」）；
+     移动端背后是 --paper 页底，视觉上仍是实纸，无副作用。 */
+  background: color-mix(in srgb, var(--paper-deep) 88%, transparent);
+  backdrop-filter: blur(6px);
   border: var(--border-sketch);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-soft);

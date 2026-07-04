@@ -111,10 +111,15 @@ async function loadVocab() {
 </script>
 
 <template>
-  <!-- M4.4 布局两档（design §5）：<lg 竖排（舞台在上，可折叠）；≥lg 左右分栏（左舞台 ~42%） -->
-  <div class="mx-auto flex h-screen max-w-6xl flex-col gap-3 p-4 lg:flex-row">
-    <!-- 舞台：小梅的第一现场。状态机/字幕/场景徽章全在组件内部消费既有状态 -->
-    <div class="shrink-0 lg:w-[42%]">
+  <!-- M4.4 布局（design §5 + 07-04 方案A「同桌喫茶」）：
+       <lg 竖排（舞台在上，可折叠）；
+       ≥lg 融合——舞台变满页背景+立绘层（无框，铺满整页），聊天作为半透明纸面浮在其上靠右，
+       两者共享同一片咖啡馆场景，抹掉「大盒嵌小块 + 两盒一缝」的突兀感。 -->
+  <div
+    class="mx-auto flex h-screen max-w-6xl flex-col gap-3 p-4 lg:relative lg:block lg:overflow-hidden lg:p-0"
+  >
+    <!-- 舞台：移动端 = 顶部 40vh 盒；桌面端 = 满页背景+立绘层（z-0，铺满，无框） -->
+    <div class="shrink-0 lg:absolute lg:inset-0 lg:z-0">
       <StageView
         :messages="messages"
         :is-loading="isLoading"
@@ -123,8 +128,10 @@ async function loadVocab() {
       />
     </div>
 
-    <!-- 右列（移动端 = 舞台下方）：顶部栏 + 内容区 + 错误横幅 + 输入框 -->
-    <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+    <!-- 内容列：移动端 = 舞台下方常规流；桌面端 = 浮在场景上、靠右的半透明纸面（z-10） -->
+    <div
+      class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 lg:absolute lg:inset-y-0 lg:right-0 lg:z-10 lg:w-[46%] lg:max-w-[600px] lg:p-4"
+    >
       <ChatHeader
         :active-script="activeScript"
         :loading="isLoading"

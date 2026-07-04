@@ -139,8 +139,11 @@ function toggleCollapsed() {
         </div>
       </Transition>
 
-      <!-- [角色层] 底部对齐，高度约 85% -->
-      <div class="absolute inset-x-0 bottom-0 top-[15%] flex items-end justify-center">
+      <!-- [角色层] 底部对齐。桌面端只占左侧区域（right-[46%] 让开右边的聊天纸面），
+           小梅居中在自己那半边、站在共享咖啡馆场景里——不再是"空盒里的一小块"。 -->
+      <div
+        class="absolute bottom-0 left-0 right-0 top-[15%] flex items-end justify-center lg:right-[46%] lg:top-[8%]"
+      >
         <img
           v-if="charaImg"
           :src="charaImg"
@@ -156,8 +159,9 @@ function toggleCollapsed() {
         {{ chara.name }}
         <span class="nameplate-tagline">{{ chara.tagline }}</span>
       </div>
-      <!-- [信息层] 右上：场景名 + 进度徽章（场景模式）+ 折叠按钮（仅 <lg） -->
-      <div class="absolute right-2 top-2 flex items-center gap-1">
+      <!-- [信息层] 场景名+进度徽章+折叠按钮。移动端右上；桌面端移到左侧（名牌下方），
+           否则会被右边浮起的聊天纸面盖住。 -->
+      <div class="absolute right-2 top-2 flex items-center gap-1 lg:left-3 lg:right-auto lg:top-14">
         <div v-if="activeScript" class="scene-badge font-hand px-3 py-1 text-sm">
           {{ activeScript.title }}
           <BaseBadge v-if="progressText" tone="brick" class="ml-1 align-middle">
@@ -167,8 +171,9 @@ function toggleCollapsed() {
         <button class="stage-btn lg:hidden" title="折叠舞台" @click="toggleCollapsed">▴</button>
       </div>
 
-      <!-- [台词层] 底部字幕条：小梅当前句（手写体，与音声同步 reveal 联动） -->
-      <div v-if="lastAssistant" class="subtitle absolute inset-x-3 bottom-3 px-4 py-2">
+      <!-- [台词层] 底部字幕条：小梅当前句。桌面端隐藏——右边的聊天纸面已完整显示台词，
+           舞台上再来一条会和它打架；移动端舞台是独立顶栏、聊天在下方，字幕才有价值。 -->
+      <div v-if="lastAssistant" class="subtitle absolute inset-x-3 bottom-3 px-4 py-2 lg:hidden">
         <p class="font-hand subtitle-text">
           <BaseDots v-if="subtitleWaiting" class="opacity-70" />
           <template v-else>{{ subtitleText }}</template>
@@ -179,12 +184,21 @@ function toggleCollapsed() {
 </template>
 
 <style scoped>
-/* 舞台外框：纸感面板 + 手绘描边 */
+/* 舞台外框：纸感面板 + 手绘描边（移动端 = 顶部独立盒） */
 .stage {
   background: var(--paper-deep);
   border: var(--border-sketch);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-soft);
+}
+/* 桌面端「同桌喫茶」：去掉盒子的边框/圆角/阴影，让背景铺满整页、立绘无框站在场景里。
+   背景层是 absolute inset-0 覆盖，所以 .stage 本身的 paper-deep 底其实看不到，去掉框即可。 */
+@media (min-width: 1024px) {
+  .stage {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
 }
 
 /* 舞台上的透明小按钮（展开/折叠）：ghost 风——无底无边，hover 时一层淡墨、按下 squish */
