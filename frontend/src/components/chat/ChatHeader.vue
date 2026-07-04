@@ -60,7 +60,7 @@ function actFromMenu(fn: () => void) {
   <header class="flex items-center justify-between gap-2">
     <!-- min-w-0 + truncate：中文无词边界，被右侧挤窄时会逐字换行把 header 撑高，必须能收缩单行截断。 -->
     <h1 class="font-hand min-w-0 shrink truncate text-xl font-bold">
-      小梅<span class="hidden sm:inline"> · 中文学习伙伴</span>
+      小梅
     </h1>
 
     <!-- ══ 桌面（≥lg）：inline 控件行 ══ -->
@@ -116,11 +116,13 @@ function actFromMenu(fn: () => void) {
       <button ref="burgerBtn" class="menu-btn text-xl" popovertarget="mobile-menu" title="菜单">
         ☰
       </button>
+      <!-- 注意：不能加 `flex` 原子类——它是 display:flex，会盖过 popover 关闭时 UA 的
+           display:none，导致关了还可见（躺在聊天框后面）。改成只在 :popover-open 时给 flex 布局。 -->
       <div
         id="mobile-menu"
         ref="burgerPop"
         popover
-        class="menu-pop flex w-56 flex-col gap-1 p-3"
+        class="menu-pop menu-pop--col w-56 p-3"
         @toggle="onBurgerToggle"
       >
         <!-- HSK：BaseSelect 的 popover 由 DOM 嵌套 → 算作本菜单的子 popover，不会关掉本菜单 -->
@@ -196,6 +198,12 @@ function actFromMenu(fn: () => void) {
   transition:
     opacity var(--dur-gentle) var(--ease-paper),
     transform var(--dur-gentle) var(--ease-paper);
+}
+/* 手机菜单的纵向 flex 只在打开时给——关闭时交回 UA 的 display:none，菜单才真正消失。 */
+.menu-pop--col:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 @starting-style {
   .menu-pop:popover-open {
