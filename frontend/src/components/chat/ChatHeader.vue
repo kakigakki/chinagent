@@ -54,7 +54,11 @@ function onPopToggle(event: Event) {
 
 <template>
   <header class="flex items-center justify-between gap-2">
-    <h1 class="font-hand text-xl font-bold">小梅 · 中文学习伙伴</h1>
+    <!-- min-w-0 + truncate：中文无词边界，被右侧按钮组挤窄时会逐字换行把 header 撑高，
+         必须允许收缩并单行截断。副标题在窄屏（<sm）隐藏，只留「小梅」。 -->
+    <h1 class="font-hand min-w-0 shrink truncate text-xl font-bold">
+      小梅<span class="hidden sm:inline"> · 中文学习伙伴</span>
+    </h1>
     <div class="flex shrink-0 items-center gap-1">
       <!-- HSK 自报档位：升降档的基准，存 localStorage，两种模式都能改 -->
       <BaseSelect
