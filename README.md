@@ -85,6 +85,7 @@ npm run dev                   # 跑在 http://127.0.0.1:5173
 
 - [ROADMAP.md](./docs/ROADMAP.md) — ⭐主线路线图：一步步要做什么 + 每步学到的 AI 技能
 - [discovery-plan.md](./docs/discovery-plan.md) — 产品发现总计划
+- [discovery-translation.md](./docs/discovery-translation.md) — 翻译辅助功能群的 discovery（2026-07-04）
 - [prd-error-memory-engine.md](./docs/prd-error-memory-engine.md) — 核心：错误记忆引擎
 - [prd-adaptive-dialogue-scripts.md](./docs/prd-adaptive-dialogue-scripts.md) — 自适应脚本系统
 - [script-library-starter.md](./docs/script-library-starter.md) — 起步脚本库
