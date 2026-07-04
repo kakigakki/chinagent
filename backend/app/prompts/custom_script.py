@@ -31,7 +31,10 @@ def build_custom_script_prompt(description: str, hsk_level: int) -> str:
 - hsk_level：填 {hsk_level}。
 - level_range：填 "HSK {hsk_level}"。
 - goal：用一句话说清用户要完成的沟通任务。
-- roles：AI 扮演谁 / 用户扮演谁（如「AI = 房东；用户 = 租客」）。
+- goals：**1~3 个用户可见、可判定的小目标**（中文短句，以「用户要做到的事」措辞，会做成
+  勾选任务条给用户看，全勾即通关）。要从 beats 提炼成用户视角、简短、能明确判断有没有做到，
+  别写成一整段。参考内置脚本风格：便利店「跟店员打招呼 / 问清商品价格 / 完成结账」、
+  问路「礼貌拦住路人开口 / 问清怎么走 / 向路人道谢」。
 - target_points：这个场景要重点练 / 埋的 4 个左右语法点或词汇（贴该 HSK 档位）。
 - interference_notes：**面向日本学习者的母语干扰提醒**——点出这个场景里可能踩坑的
   中日同形異義語或和制汉语（如「都合(JP) → 中文『方便/时间』」），至少一两条。
@@ -44,6 +47,7 @@ def build_custom_script_prompt(description: str, hsk_level: int) -> str:
 
 粒度参考（对齐内置脚本的写法，别写太笼统也别写成逐字台词）：
 - goal：「和朋友商量周末一起做什么」
+- goals：「提议一个周末活动 / 商量好时间和地点 / 确认这个约定」
 - roles：「AI = 中国朋友；用户 = 朋友」
 - 一个 beat：intent「提议活动」/ ai_prompt「听用户的提议并回应」/ expect「用户提议一个活动（不如…吧）」
 - branches：「进阶 → AI 对用户的提议不感兴趣，逼用户换一个；卡住 → 给选项」

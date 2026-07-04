@@ -3,6 +3,7 @@
 from app.prompts.assess import ASSESS_TURN_PROMPT, FORCE_FINISH_SUFFIX
 from app.prompts.custom_script import build_custom_script_prompt
 from app.prompts.detect import ERROR_DETECT_PROMPT, build_detect_prompt
+from app.prompts.goal_judge import GOAL_JUDGE_PROMPT
 from app.prompts.level import build_level_section
 from app.prompts.review import build_review_section
 from app.prompts.translate import SENTENCE_TRANSLATE_PROMPT, WORD_DEFINE_PROMPT
@@ -14,6 +15,7 @@ __all__ = [
     "FORCE_FINISH_SUFFIX",
     "TUTOR_SYSTEM_PROMPT",
     "ERROR_DETECT_PROMPT",
+    "GOAL_JUDGE_PROMPT",
     "build_custom_script_prompt",
     "build_detect_prompt",
     "build_level_section",

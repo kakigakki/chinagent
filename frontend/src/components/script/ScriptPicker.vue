@@ -16,6 +16,7 @@ const props = defineProps<{
   loading?: boolean
   error?: string | null
   hskLevel?: number | null // 生成默认档（用户当前水平），没设过就用中间档
+  completions?: Record<string, number> // {脚本 id: 通关次数}——卡片「已通关 ✓」徽章用
 }>()
 const emit = defineEmits<{
   select: [id: string]
@@ -106,6 +107,7 @@ async function onSave() {
             v-for="s in items"
             :key="s.id"
             :script="s"
+            :times-completed="props.completions?.[s.id]"
             @select="$emit('select', $event)"
             @delete="$emit('delete', $event)"
           />

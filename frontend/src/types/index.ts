@@ -107,6 +107,7 @@ export interface Script {
   hsk_level: number // HSK 等级 1~6（M5：ScriptPicker 按此分组）
   level_range: string
   goal: string
+  goals: string[] // 用户可见的小目标清单（1~3 个）——对话中 AI 判官逐条判定达成 → 任务清单点亮
   roles: string
   target_points: string[]
   interference_notes: string

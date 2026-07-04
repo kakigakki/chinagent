@@ -8,6 +8,8 @@
 
 from pydantic import BaseModel, Field
 
+from app.schemas.chat import Message
+
 
 # 一个「对话节点」。脚本不写逐字稿，只写「这一步要干什么」，具体台词由 LLM 现场生成。
 class Beat(BaseModel):
@@ -22,7 +24,11 @@ class Script(BaseModel):
     category: str  # business | daily | travel | social | interest | custom
     hsk_level: int  # HSK 等级 1~6，前端「按等级分组」用（M5 新增）📘[手册:②]
     level_range: str  # 展示用难度基准，如 "HSK 3"（hsk_level 的字符串门面）
-    goal: str  # 用户要完成的沟通任务（一句话）
+    goal: str  # 用户要完成的沟通任务（一句话，喂 prompt 用，保留不动）
+    # goals（本任务新增）：1~3 个**用户可见**的小目标（勾选清单/胜利条件），短句、可判定。
+    # 和 goal（整体一句话，继续喂 prompt）分开——goals 是任务条，前端逐条打勾、全勾即通关。
+    # default_factory=list：旧数据 / 缺 goals 的自定义脚本 payload 反序列化成 []，不炸。📘[手册:⑩]
+    goals: list[str] = Field(default_factory=list)
     roles: str  # AI 扮演谁 / 用户扮演谁
     target_points: list[str]  # 本场景要重点练/埋的语法·词汇·同形異義語
     interference_notes: str  # 对日本学习者的母语干扰提醒
@@ -43,3 +49,36 @@ class GenerateScriptRequest(BaseModel):
     description: str = Field(min_length=1, max_length=200)
     # 目标 HSK 难度（1~6）。ge/le 把越界值挡在校验层。
     hsk_level: int = Field(ge=1, le=6)
+
+
+# ── 目标清单 / 通关（本任务新增，和 detect / beat 完全并行、互不侵犯）────────────
+class GoalProgressRequest(BaseModel):
+    """POST /scripts/{id}/progress 的请求体：把当前对话历史送去给「目标判官」判定。
+
+    messages 复用 chat 的 Message（同一套 role/content 形状），前端每轮用户发言后并排调一次。
+    """
+
+    messages: list[Message]
+
+
+class GoalProgressResult(BaseModel):
+    """判官返回：对齐脚本 goals 顺序的达成布尔列表（第 i 项对应第 i 个 goal 是否已达成）。
+
+    判定是**锦上添花**——脚本没 goals / 拿不到脚本 / 判官抽风时，路由都返回一个「不点亮」
+    的安全值（[] 或全 False），绝不打断对话。长度 == len(script.goals)。
+    """
+
+    goals_met: list[bool]
+
+
+class CompleteResult(BaseModel):
+    """POST /scripts/{id}/complete 返回：这个脚本被该用户完成过的**累计次数**（含本次）。"""
+
+    script_id: str
+    times_completed: int
+
+
+class CompletionsResult(BaseModel):
+    """GET /scripts/completions 返回：{script_id: 完成次数}，给场景列表打「已通关 ✓」徽章用。"""
+
+    completions: dict[str, int]

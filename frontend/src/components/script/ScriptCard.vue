@@ -7,8 +7,12 @@ import BaseCard from '@/components/base/BaseCard.vue'
 import { CATEGORY_EMOJI } from '@/constants/categories'
 import type { Script } from '@/types'
 
-const props = defineProps<{ script: Script }>()
+// timesCompleted：该脚本通关过几次（0 / undefined = 没通关过）。>0 显示「已通关 ✓」徽章。
+const props = defineProps<{ script: Script; timesCompleted?: number }>()
 defineEmits<{ select: [id: string]; delete: [id: string] }>()
+
+// 是否通关过（徽章显隐）。
+const cleared = computed(() => (props.timesCompleted ?? 0) > 0)
 
 // 只有自定义脚本才给删除按钮（内置脚本删不掉，后端也会 404）。
 const isCustom = computed(
@@ -23,7 +27,16 @@ const isCustom = computed(
       <span class="mt-0.5 text-3xl" aria-hidden="true">{{ CATEGORY_EMOJI[script.category] }}</span>
       <div class="min-w-0 flex-1">
         <div class="flex items-center justify-between gap-2">
-          <span class="font-hand text-base font-semibold">{{ script.title }}</span>
+          <span class="font-hand text-base font-semibold">
+            {{ script.title }}
+            <!-- 通关过：标题后跟一个「已通关 ✓」小徽章（重玩不禁用） -->
+            <span
+              v-if="cleared"
+              class="cleared-badge ml-1 inline-block rounded-full px-1.5 py-0.5 align-middle text-[0.62rem] font-normal"
+            >
+              ✓ 已通关
+            </span>
+          </span>
           <div class="flex shrink-0 items-center gap-1">
             <BaseBadge>{{ script.level_range }}</BaseBadge>
             <!-- 删除仅对自定义脚本：@click.stop 避免连带触发卡片的 select -->
@@ -57,5 +70,11 @@ const isCustom = computed(
 .del-btn:hover {
   background: color-mix(in srgb, var(--brick) 14%, transparent);
   color: var(--brick);
+}
+
+/* 「已通关」徽章：抹茶淡底绿字（派生色留 CSS，结构/字号原子化到模板 class） */
+.cleared-badge {
+  background: color-mix(in srgb, var(--matcha) 14%, transparent);
+  color: var(--matcha);
 }
 </style>

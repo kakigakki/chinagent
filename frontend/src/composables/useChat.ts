@@ -11,6 +11,7 @@
 import { ref, watch } from 'vue'
 import { streamChat } from '@/api/chatApi'
 import { detectErrors } from '@/api/errorApi'
+import { checkGoals, completeScript } from '@/api/scriptApi'
 import { useAudio } from '@/composables/useAudio'
 import { getHskLevel, setHskLevel as persistHskLevel } from '@/lib/hskLevel'
 import { autoRead } from '@/lib/prefs'
@@ -18,6 +19,13 @@ import { autoRead } from '@/lib/prefs'
 // 不改本文件既有的任何状态语义（sfxOn 关 / autoplay 拦截时 sfx 内部静默跳过）。
 import { ding, page } from '@/lib/sfx'
 import type { ChatMessage, ErrorRecord } from '@/types'
+
+// 脚本闯关庆祝的数据（通关时置位，驱动全屏庆祝浮层）。
+export interface Celebration {
+  scriptId: string
+  title: string
+  goals: string[]
+}
 
 // [DONE] 之后等 TTS 的保险丝：超过这个时长音频还没响，就先把文字亮出来
 // （音频到了再响，不同步就不同步了）——文字绝不被扣成人质。
@@ -38,6 +46,16 @@ export function useChat() {
   // M2：每条用户消息识别到的错误，按「用户消息在 messages 里的下标」存。
   // 例：errorsByIndex[3] = 第 3 条消息（某条用户发言）的纠错卡数据。
   const errorsByIndex = ref<Record<number, ErrorRecord[]>>({})
+
+  // ── 脚本闯关：目标清单 + 通关（beat 状态机之外的并行用户可见层）──────────
+  // 当前脚本的目标清单（用户可见小目标）；自由聊天为空。
+  const goals = ref<string[]>([])
+  // 各目标是否已达成，与 goals 顺序对齐。**单调递增**（判官抖动不回退，见 send）。
+  const goalsMet = ref<boolean[]>([])
+  // 当前脚本标题（庆祝浮层展示用）。
+  const scriptTitle = ref('')
+  // 通关庆祝：全目标达成时置位一次（闸门），驱动 ScriptCelebration 全屏浮层；null = 无。
+  const celebration = ref<Celebration | null>(null)
 
   // 朗读能力（模块级单例）：speakAwaitStart 给「音声同步显示」用，
   // speak 给「开关是流式中途才打开的」旧行为兜底，stop 给切场景清场用。
@@ -167,16 +185,48 @@ export function useChat() {
         /* 识别失败不影响对话，静默忽略 */
       })
 
+    // 脚本闯关：与 detect 并排跑一个**独立 AI 判官**，判定各目标是否达成（不碰 detect）。
+    // 单调 OR 进 goalsMet：已点亮的目标不因判官抖动回退。全达成首次 → 触发通关庆祝（闸门）。
+    // 任何失败静默忽略——判定是锦上添花，绝不打断对话。
+    if (scriptId.value && goals.value.length) {
+      const sid = scriptId.value
+      checkGoals(sid, payload)
+        .then((met) => {
+          // 切了场景 / 已通关就别再动了（响应回来时状态可能已变）。
+          if (scriptId.value !== sid || celebration.value) return
+          goalsMet.value = goals.value.map((_, i) => goalsMet.value[i] || met[i] === true)
+          if (goalsMet.value.every(Boolean)) onScriptCleared(sid)
+        })
+        .catch(() => {
+          /* 判定失败不影响对话，静默忽略 */
+        })
+    }
+
     await runStream(payload)
+  }
+
+  // 全目标达成：置庆祝闸门（驱动全屏庆祝浮层）+ 记一次通关（fire-and-forget）+ 大庆祝音效。
+  // 只在 goalsMet 首次全 true 时被调一次（celebration 置位后 send 里的守卫挡住重复）。
+  function onScriptCleared(sid: string) {
+    celebration.value = { scriptId: sid, title: scriptTitle.value, goals: [...goals.value] }
+    ding() // 通关的一声庆祝（音效关 / autoplay 拦截时静默）
+    completeScript(sid).catch(() => {
+      /* 记录失败不影响庆祝体验，静默忽略 */
+    })
   }
 
   // 开始一个场景脚本：清空会话、记下 script_id、beat 指针归零，再发一条「不显示的
   // 开场种子消息」触发小梅按脚本第 1 个节点主动开场
   // （否则没有 user 消息，模型不知道该不该先说话）。
-  async function startScript(id: string) {
+  async function startScript(id: string, scriptGoals: string[] = [], title = '') {
     if (isLoading.value) return
     scriptId.value = id
     beatIndex.value = 0 // M3.1：从第 1 个节点（下标 0）开始
+    // 闯关目标清单归零：记下目标、全部未达成、清掉上一场的庆祝闸门（重玩可再次通关）。
+    goals.value = scriptGoals
+    goalsMet.value = scriptGoals.map(() => false)
+    scriptTitle.value = title
+    celebration.value = null
     page() // 「唰」：翻开新场景的一页（点击触发的用户手势里——AudioContext 正好能唤醒）
     // 清场即 reveal 的等价操作：messages 整个清空，藏着的气泡（连同在途的 TTS 等待）
     // 一并消失，没有「文字被扣着」的残留。stopAudio 把 speaking 置空——旧场景在途的
@@ -192,10 +242,20 @@ export function useChat() {
   function exitScript() {
     scriptId.value = null
     beatIndex.value = null // 指针一并清掉，自由聊天不带
+    // 闯关状态一并清空（庆祝浮层若还开着也关掉）。
+    goals.value = []
+    goalsMet.value = []
+    scriptTitle.value = ''
+    celebration.value = null
     stopAudio() // 同 startScript：停掉声音 + 让在途的自动朗读自弃，不在自由聊天里突然出声
     messages.value = [] // 藏着的气泡随整表清空消失——切场景 = 立即「显示」的等价物
     errorsByIndex.value = {}
     error.value = null
+  }
+
+  // 通关庆祝「继续」：关掉庆祝浮层并退出场景（回自由聊天）。
+  function dismissCelebration() {
+    exitScript()
   }
 
   return {
@@ -207,9 +267,13 @@ export function useChat() {
     beatIndex,
     hskLevel,
     errorsByIndex,
+    goals,
+    goalsMet,
+    celebration,
     send,
     startScript,
     exitScript,
+    dismissCelebration,
     setHskLevel,
   }
 }

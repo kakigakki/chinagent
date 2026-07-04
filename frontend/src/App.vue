@@ -10,12 +10,14 @@ import ChatInput from '@/components/chat/ChatInput.vue'
 import MessageList from '@/components/chat/MessageList.vue'
 import WeaknessPanel from '@/components/error/WeaknessPanel.vue'
 import ScriptPicker from '@/components/script/ScriptPicker.vue'
+import ScriptGoals from '@/components/script/ScriptGoals.vue'
+import ScriptCelebration from '@/components/script/ScriptCelebration.vue'
 import StageView from '@/components/stage/StageView.vue'
 import VocabPanel from '@/components/vocab/VocabPanel.vue'
 import { useAssess } from '@/composables/useAssess'
 import { useChat } from '@/composables/useChat'
 import { useScripts } from '@/composables/useScripts'
-import { deleteScript, saveScript } from '@/api/scriptApi'
+import { deleteScript, fetchCompletions, saveScript } from '@/api/scriptApi'
 import type { Script, StoredErrorOut, VocabOut } from '@/types'
 
 const {
@@ -27,9 +29,13 @@ const {
   beatIndex,
   hskLevel,
   errorsByIndex,
+  goals,
+  goalsMet,
+  celebration,
   send,
   startScript,
   exitScript,
+  dismissCelebration,
   setHskLevel,
 } = useChat()
 const { scripts, loading: scriptsLoading, error: scriptsError, load, reload } = useScripts()
@@ -46,8 +52,11 @@ const showAssessInvite = computed(
   () => hskLevel.value === null && !assessInviteDismissed.value,
 )
 
-// 进页面就把脚本列表拉好（选择面板要用）。
-onMounted(load)
+// 进页面就把脚本列表 + 通关记录拉好（选择面板 / 已通关徽章要用）。
+onMounted(() => {
+  load()
+  loadCompletions()
+})
 
 // 自动朗读的触发点（原来是这里的一个 watch(isLoading)）已迁进 useChat 的 runStream
 // 收尾处：07-04 的「音声同步显示」需要拿到具体消息对象和音频开始的精确时机，
@@ -81,11 +90,19 @@ function openPicker() {
 }
 function onSelect(id: string) {
   pickerOpen.value = false
-  startScript(id)
+  // 带上目标清单 + 标题给闯关层（任务清单 / 庆祝浮层用）。
+  const s = scripts.value.find((x) => x.id === id)
+  startScript(id, s?.goals ?? [], s?.title ?? '')
 }
 function onExit() {
   exitScript()
   pickerOpen.value = false
+}
+
+// 通关庆祝「继续」：关庆祝浮层 + 退出场景，并刷新通关记录（列表徽章即时更新）。
+async function onCelebrationContinue() {
+  dismissCelebration()
+  await loadCompletions()
 }
 
 // M5 Part B：保存自定义脚本 → 落库 → 强制重拉列表（reload 绕缓存守卫）→ 直接选中新脚本开练。
@@ -94,10 +111,20 @@ async function onSaveScript(script: Script) {
     const saved = await saveScript(script)
     await reload() // 存后列表变了，load 的缓存守卫会拦，必须 reload
     pickerOpen.value = false
-    startScript(saved.id)
+    startScript(saved.id, saved.goals ?? [], saved.title)
   } catch (e) {
     // 失败时保持面板打开（ScriptPicker 内已有内联错误位；这里兜底打日志）。
     console.error('保存脚本失败', e)
+  }
+}
+
+// 脚本通关记录 {id: 次数}：场景列表「已通关 ✓」徽章的数据源。进页面拉一次、通关后刷新。
+const completions = ref<Record<string, number>>({})
+async function loadCompletions() {
+  try {
+    completions.value = await fetchCompletions()
+  } catch {
+    /* 徽章是锦上添花，拉不到就不显示，静默忽略 */
   }
 }
 
@@ -198,6 +225,7 @@ async function loadVocab() {
         :loading="scriptsLoading"
         :error="scriptsError"
         :hsk-level="hskLevel"
+        :completions="completions"
         @select="onSelect"
         @cancel="pickerOpen = false"
         @save="onSaveScript"
@@ -234,6 +262,8 @@ async function loadVocab() {
           </BaseButton>
           <BaseButton variant="outline" size="sm" @click="startAssess">测一测</BaseButton>
         </div>
+        <!-- 脚本闯关任务清单：脚本模式且有目标时浮在消息区上方，随 AI 判官逐条点亮 -->
+        <ScriptGoals v-if="scriptId && goals.length" :goals="goals" :met="goalsMet" />
         <MessageList :messages="messages" :errors-by-index="errorsByIndex">
           <template #empty>
             跟小梅说点什么吧，比如「你好，我想练习中文」——或点右上角「选择场景」开始引导练习。
@@ -259,6 +289,14 @@ async function loadVocab() {
     <!-- 水平测评浮层（M5 Part C）：小梅自适应诊断问答；靠 useAssess.active 自控显隐，
          浮在最上层（z-50），与三面板/对话并存，全程不进对话历史。 -->
     <AssessDialog />
+
+    <!-- 脚本通关庆祝浮层：全目标达成时（celebration 置位）全屏强正反馈；「继续」退出场景。 -->
+    <ScriptCelebration
+      v-if="celebration"
+      :title="celebration.title"
+      :goals="celebration.goals"
+      @continue="onCelebrationContinue"
+    />
   </div>
 </template>
 

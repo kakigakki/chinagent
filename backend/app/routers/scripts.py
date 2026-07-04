@@ -18,9 +18,17 @@ from sqlmodel import Session
 
 from app.db import get_session
 from app.routers.deps import get_user_id
-from app.schemas.script import GenerateScriptRequest, Script
-from app.services import custom_scripts
-from app.services.scripts import list_scripts
+from app.schemas.script import (
+    CompleteResult,
+    CompletionsResult,
+    GenerateScriptRequest,
+    GoalProgressRequest,
+    GoalProgressResult,
+    Script,
+)
+from app.services import completion_store, custom_scripts
+from app.services.goal_judge import judge_goals
+from app.services.scripts import get_script_for, list_scripts
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +43,54 @@ def scripts(
 ):
     """内置脚本 + 该用户自定义脚本，合并返回（内置在前，自定义随后）。"""
     return list_scripts() + custom_scripts.list_custom(session, user_id)
+
+
+# ── 脚本目标清单 / 通关（本任务新增，和 detect / beat 完全并行）──────────────
+# 注意：这个**静态**路径 /scripts/completions 要定义在 /scripts/{script_id}（动态）之前，
+# 免得被当成 script_id="completions"。此处它是 GET，而 {script_id} 只有 DELETE，本无冲突，
+# 但放前面更稳妥、也更易读。
+@router.get("/scripts/completions", response_model=CompletionsResult)
+def scripts_completions(
+    session: Session = Depends(get_session),
+    user_id: str = Depends(get_user_id),
+):
+    """该用户所有已通关脚本的 {script_id: 通关次数}，给场景列表打「已通关 ✓」徽章用。"""
+    return CompletionsResult(completions=completion_store.list_completions(session, user_id))
+
+
+@router.post("/scripts/{script_id}/progress", response_model=GoalProgressResult)
+def scripts_progress(
+    script_id: str,
+    req: GoalProgressRequest,
+    session: Session = Depends(get_session),
+    user_id: str = Depends(get_user_id),
+):
+    """目标判官：根据当前对话，判定该脚本各目标是否被用户达成，返回对齐 goals 顺序的 bool[]。
+
+    判定是**锦上添花，绝不打断对话**：
+    - 拿不到脚本（内置 / 自定义都没命中）→ 返回 goals_met=[]（清单不显示，不炸）。
+    - 判官 LLM 抽风 / 超时 → **不 500**：catch 后返回全 False（长度对齐脚本 goals），记 warning 不 raise。
+    """
+    script = get_script_for(session, user_id, script_id)
+    if script is None:
+        return GoalProgressResult(goals_met=[])
+    try:
+        return GoalProgressResult(goals_met=judge_goals(req.messages, script.goals))
+    except Exception:
+        # 判官挂了也不能打断对话：全 False（清单原地不动），只记日志、不抛。
+        logger.warning("goal judge failed (script_id=%s), degrading to all-false", script_id)
+        return GoalProgressResult(goals_met=[False] * len(script.goals))
+
+
+@router.post("/scripts/{script_id}/complete", response_model=CompleteResult)
+def scripts_complete(
+    script_id: str,
+    session: Session = Depends(get_session),
+    user_id: str = Depends(get_user_id),
+):
+    """记一次通关（全部目标达成时前端调）→ 返回该脚本的累计通关次数（含本次）。"""
+    times = completion_store.record_completion(session, user_id, script_id)
+    return CompleteResult(script_id=script_id, times_completed=times)
 
 
 @router.post("/scripts/generate", response_model=Script)
