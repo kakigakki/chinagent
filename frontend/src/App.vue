@@ -22,7 +22,7 @@ import { useChat } from '@/composables/useChat'
 import { useScripts } from '@/composables/useScripts'
 import { deleteScript, fetchCompletions, saveScript } from '@/api/scriptApi'
 import { debugEnabled } from '@/lib/debug'
-import { ding, fanfare, page, pop } from '@/lib/sfx'
+import { ding, fanfare, page, paper } from '@/lib/sfx'
 import type { CharaState } from '@/characters'
 import type { ChatMessage, ErrorRecord, Script, StoredErrorOut, VocabOut } from '@/types'
 
@@ -202,8 +202,8 @@ function onDebugAction(id: string) {
     case 'sfx-ding':
       ding()
       break
-    case 'sfx-pop':
-      pop()
+    case 'sfx-paper':
+      paper()
       break
     case 'sfx-page':
       page()

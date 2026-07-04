@@ -71,6 +71,37 @@ export function ding() {
   }
 }
 
+/** 便签贴上「沙——」：两粒短白噪声（错开 30ms）过带通，快起快衰，模拟一张便签轻拍到纸面上
+ *  的纸张沙沙声。比 page 的「翻页唰」更短更闷（不是翻页、是贴纸），专给错题便签落定这一下。 */
+export function paper() {
+  const c = ensure()
+  if (!c || !master) return
+  const t = c.currentTime
+  // [起始偏移, 带通中心Hz, 音量, 时长]：两粒错峰叠出「沙-沙」的纸感。
+  for (const [offset, center, vol, dur] of [
+    [0, 1200, 0.5, 0.07],
+    [0.03, 900, 0.32, 0.09],
+  ] as const) {
+    const start = t + offset
+    const buffer = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate)
+    const data = buffer.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    const src = c.createBufferSource()
+    src.buffer = buffer
+    const bp = c.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.Q.value = 0.8 // 低 Q：带宽宽一点，更像宽频的纸沙声而非窄哨音
+    bp.frequency.value = center
+    const gain = c.createGain()
+    gain.gain.setValueAtTime(0.0001, start)
+    gain.gain.exponentialRampToValueAtTime(vol, start + 0.005) // 5ms 快起
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur)
+    src.connect(bp).connect(gain).connect(master!)
+    src.start(start)
+    src.stop(start + dur + 0.02)
+  }
+}
+
 /** 通关「登登登～」：上行琶音 do-mi-sol-do↑（C5→C6），四音错峰 110ms 依次点亮，
  *  末音留长 + 叠一层泛音，收出「胜利感」。比 ding 更隆重，专给脚本通关这一下。 */
 export function fanfare() {

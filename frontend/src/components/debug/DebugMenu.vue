@@ -16,10 +16,10 @@ const ACTIONS: { id: string; label: string }[] = [
   { id: 'happy-toggle', label: '😊 舞台 happy 开关' },
   { id: 'error-1', label: '📮 插入示例错题 ×1' },
   { id: 'error-3', label: '📮 插入示例错题 ×3' },
-  { id: 'sfx-fanfare', label: '🎺 音效 fanfare' },
-  { id: 'sfx-ding', label: '🔔 音效 ding' },
-  { id: 'sfx-pop', label: '💥 音效 pop' },
-  { id: 'sfx-page', label: '📄 音效 page' },
+  { id: 'sfx-fanfare', label: '🎺 音效 fanfare（通关）' },
+  { id: 'sfx-ding', label: '🔔 音效 ding（beat 通过）' },
+  { id: 'sfx-paper', label: '📃 音效 paper（错题便签）' },
+  { id: 'sfx-page', label: '📄 音效 page（场景开场）' },
   { id: 'chara-cycle', label: '🎭 立绘态循环' },
 ]
 
