@@ -15,12 +15,16 @@ function onNoteEnter(el: Element) {
   const idx = Number((el as HTMLElement).dataset.noteIdx ?? '0')
   if (idx === 0) window.setTimeout(() => pop(), 200)
 }
+// 关键：纠错卡是**异步到达**的——ErrorCardList 在错误识别返回后才挂载，卡片作为它的
+// 「初始子元素」一起出现。而 TransitionGroup 默认**不给初始子元素跑入场动画**（只动
+// 挂载后新增/移除的项）→ 没有 appear 的话动画和 pop() 全哑火。appear + @appear 补上。
+// （@appear 用 enter 的 CSS 类与钩子，无需另写 note-appear-*。）
 </script>
 
 <template>
   <div class="my-3 space-y-3">
     <p class="font-hand text-sm font-semibold opacity-70">👩‍🏫 小梅的点评（{{ errors.length }}）</p>
-    <TransitionGroup name="note" @enter="onNoteEnter">
+    <TransitionGroup name="note" appear @appear="onNoteEnter" @enter="onNoteEnter">
       <ErrorCard
         v-for="(e, k) in errors"
         :key="k"
