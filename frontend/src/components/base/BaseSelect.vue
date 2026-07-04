@@ -50,13 +50,13 @@ function pick(value: number | null) {
   <button
     ref="trigger"
     type="button"
-    class="sel-trigger"
+    class="sel-trigger font-hand inline-flex cursor-pointer items-center gap-[0.35rem] rounded-[var(--radius-btn)] px-[0.6rem] py-[0.3rem] text-[0.85rem] leading-[1.4] shadow-[var(--shadow-soft)]"
     :popovertarget="popId"
     :disabled="disabled"
     :aria-label="ariaLabel"
   >
     <span class="sel-label">{{ current?.label }}</span>
-    <svg viewBox="0 0 10 6" class="sel-caret" aria-hidden="true">
+    <svg viewBox="0 0 10 6" class="sel-caret h-[0.4rem] w-[0.6rem] opacity-60" aria-hidden="true">
       <path
         d="M1 1l4 4 4-4"
         fill="none"
@@ -68,37 +68,35 @@ function pick(value: number | null) {
     </svg>
   </button>
 
-  <div :id="popId" ref="popEl" popover class="sel-menu" @toggle="onToggle">
+  <div
+    :id="popId"
+    ref="popEl"
+    popover
+    class="sel-menu fixed m-0 inset-auto min-w-[8rem] rounded-[var(--radius-card)] p-[0.3rem]"
+    @toggle="onToggle"
+  >
     <button
       v-for="o in options"
       :key="String(o.value)"
       type="button"
-      class="sel-option"
+      class="sel-option flex w-full cursor-pointer items-center gap-[0.3rem] rounded-[8px] px-[0.5rem] py-[0.35rem] text-left text-[0.9rem]"
       :class="{ 'sel-option--active': o.value === modelValue }"
       @click="pick(o.value)"
     >
-      <span class="sel-check">{{ o.value === modelValue ? '✓' : '' }}</span>
+      <span class="sel-check w-[0.9rem] text-center text-[0.8rem]">{{
+        o.value === modelValue ? '✓' : ''
+      }}</span>
       {{ o.label }}
     </button>
   </div>
 </template>
 
 <style scoped>
-/* 触发器：纸片小签 + 手写体 + 手绘描边 + 墨色小箭头 */
+/* 触发器：纸底 + 手绘描边 + transition（结构/字体/圆角/影/内距已原子化到模板 class） */
 .sel-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
   background: var(--paper);
   border: var(--border-sketch);
-  border-radius: var(--radius-btn);
-  box-shadow: var(--shadow-soft);
   color: var(--ink);
-  font-family: var(--font-hand);
-  font-size: 0.85rem;
-  line-height: 1.4;
-  padding: 0.3rem 0.6rem;
-  cursor: pointer;
   transition:
     background var(--dur-quick, 150ms) ease,
     transform 100ms ease;
@@ -117,22 +115,11 @@ function pick(value: number | null) {
   outline: 2px solid color-mix(in srgb, var(--matcha) 60%, transparent);
   outline-offset: 2px;
 }
-.sel-caret {
-  width: 0.6rem;
-  height: 0.4rem;
-  opacity: 0.6;
-}
-
-/* 菜单：浮起的手写菜单卡（fixed + inset 复位，位置由 onToggle 摆） */
+/* 菜单：浮起的手写菜单卡（位置由 onToggle JS 摆；结构/圆角/内距已原子化）
+   底色/手绘描边/自定义大软影留 CSS */
 .sel-menu {
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  min-width: 8rem;
-  padding: 0.3rem;
   background: var(--paper);
   border: var(--border-sketch);
-  border-radius: var(--radius-card);
   box-shadow: 0 6px 24px rgba(63, 58, 51, 0.18);
 }
 /* 打开时轻轻浮起（@starting-style 是渐进增强，不支持也直接显示） */
@@ -150,21 +137,11 @@ function pick(value: number | null) {
   }
 }
 
-/* 选项行：手写体，hover 一层淡抹茶，当前项抹茶字 + 勾 */
+/* 选项行：无底无边 + 墨字（结构/字体/内距/圆角已原子化）；hover 淡抹茶派生色留 CSS */
 .sel-option {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  width: 100%;
-  text-align: left;
   border: none;
   background: transparent;
   color: var(--ink);
-  font-family: var(--font-hand);
-  font-size: 0.9rem;
-  padding: 0.35rem 0.5rem;
-  border-radius: 8px;
-  cursor: pointer;
 }
 .sel-option:hover {
   background: color-mix(in srgb, var(--matcha) 12%, transparent);
@@ -172,11 +149,6 @@ function pick(value: number | null) {
 .sel-option--active {
   color: var(--matcha);
   font-weight: 600;
-}
-.sel-check {
-  width: 0.9rem;
-  text-align: center;
-  font-size: 0.8rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

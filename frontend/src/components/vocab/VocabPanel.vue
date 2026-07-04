@@ -139,7 +139,7 @@ function masteryLabel(state: MasteryState): string {
         type="text"
         maxlength="20"
         placeholder="输入一个中文词，加入生词本…"
-        class="vocab-input min-w-0 flex-1"
+        class="vocab-input min-w-0 flex-1 appearance-none rounded-[var(--radius-btn)] bg-[var(--paper)] px-[0.7rem] py-[0.35rem] text-[0.9rem] leading-[1.4] text-[var(--ink)] shadow-[var(--shadow-soft)]"
         :disabled="adding"
         @keydown.enter="onAdd"
       />
@@ -151,7 +151,7 @@ function masteryLabel(state: MasteryState): string {
     <p v-if="actionError" class="mb-2 text-xs text-warn">操作失败：{{ actionError }}</p>
 
     <!-- 推荐候选浮层：只展示，勾选「加入」才落库 -->
-    <div v-if="suggestOpen" class="suggest-box mb-4 p-3">
+    <div v-if="suggestOpen" class="suggest-box mb-4 rounded-[var(--radius-card)] p-3 shadow-[var(--shadow-soft)]">
       <div class="mb-2 flex items-center justify-between">
         <h3 class="text-sm font-bold opacity-70">小梅的推荐</h3>
         <BaseButton variant="ghost" size="xs" @click="suggestOpen = false">收起</BaseButton>
@@ -165,7 +165,7 @@ function masteryLabel(state: MasteryState): string {
         <div
           v-for="c in candidates"
           :key="c.word"
-          class="candidate-row flex flex-wrap items-center gap-2 p-2 text-sm"
+          class="candidate-row flex flex-wrap items-center gap-2 rounded-[var(--radius-card)] bg-[var(--paper)] p-2 text-sm"
         >
           <PinyinText :text="c.word" class="font-semibold" />
           <span class="opacity-80">{{ c.meaning_ja }}</span>
@@ -202,7 +202,7 @@ function masteryLabel(state: MasteryState): string {
         <div
           v-for="(row, ri) in group.items"
           :key="row.id"
-          class="vocab-row stagger-in flex flex-wrap items-center gap-2 p-3 text-sm"
+          class="vocab-row stagger-in flex flex-wrap items-center gap-2 rounded-[var(--radius-card)] bg-[var(--paper)] p-3 text-sm shadow-[var(--shadow-soft)]"
           :style="{ '--stagger-i': ri }"
         >
           <!-- 词 + 拼音 ruby（复用 PinyinText，点字也能朗读） -->
@@ -214,7 +214,7 @@ function masteryLabel(state: MasteryState): string {
           <!-- 记住了：仅对还没掌握的词显示；点一下 SRS 前进、换到下一组 -->
           <button
             v-if="row.mastery_state !== 'mastered'"
-            class="remembered-btn ml-auto"
+            class="remembered-btn ml-auto cursor-pointer whitespace-nowrap rounded-full px-[0.6rem] py-[0.2rem] text-[0.78rem] text-[var(--matcha)]"
             :disabled="reviewing === row.id"
             title="我已经记住这个词了 —— 拉长复习间隔"
             @click="onReviewed(row.id)"
@@ -242,17 +242,9 @@ function masteryLabel(state: MasteryState): string {
   border-left: 4px solid color-mix(in srgb, var(--matcha) 60%, transparent);
 }
 
-/* 加词输入框：仿 HSK 下拉的纸底描边圆角风 */
+/* 加词输入框：仿 HSK 下拉的纸底描边圆角风——手绘描边留 CSS（结构/底/字/圆角/影/内距已原子化） */
 .vocab-input {
-  appearance: none;
-  background-color: var(--paper);
   border: var(--border-sketch);
-  border-radius: var(--radius-btn);
-  box-shadow: var(--shadow-soft);
-  color: var(--ink);
-  font-size: 0.9rem;
-  line-height: 1.4;
-  padding: 0.35rem 0.7rem;
 }
 .vocab-input:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--matcha) 60%, transparent);
@@ -262,37 +254,26 @@ function masteryLabel(state: MasteryState): string {
   opacity: 0.5;
 }
 
-/* 推荐候选盒：淡抹茶底的便签，与列表区分 */
+/* 推荐候选盒：淡抹茶底的便签，与列表区分——派生底色 + 手绘描边留 CSS（圆角/影已原子化） */
 .suggest-box {
   background: color-mix(in srgb, var(--matcha) 8%, var(--paper));
   border: var(--border-sketch);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-soft);
 }
+/* 候选行：派生色描边留 CSS（底/圆角已原子化） */
 .candidate-row {
-  background: var(--paper);
   border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  border-radius: var(--radius-card);
 }
 
-/* 生词条目：纸白小卡（同弱点条目的壳，走 tokens） */
+/* 生词条目：纸白小卡（同弱点条目的壳）——手绘描边留 CSS（底/圆角/影已原子化） */
 .vocab-row {
-  background: var(--paper);
   border: var(--border-sketch);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-soft);
 }
 
-/* 「记住了」按钮：抹茶描边的小纸片，点了推进 SRS。比图标按钮显眼一点（是个动作，不是工具） */
+/* 「记住了」按钮：抹茶描边的小纸片，点了推进 SRS（是个动作，不是工具）。
+   派生色描边/底 + transition + 组合态留 CSS（结构/字色/字号/内距/圆角已原子化）。 */
 .remembered-btn {
   border: 1.5px solid color-mix(in srgb, var(--matcha) 45%, transparent);
   background: color-mix(in srgb, var(--matcha) 8%, var(--paper));
-  color: var(--matcha);
-  font-size: 0.78rem;
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  cursor: pointer;
-  white-space: nowrap;
   transition:
     background var(--dur-quick, 150ms) ease,
     transform 100ms ease;

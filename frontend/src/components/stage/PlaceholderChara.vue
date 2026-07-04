@@ -11,7 +11,11 @@ defineProps<{ state: CharaState }>()
 </script>
 
 <template>
-  <div class="chara-wrap" :class="`chara-wrap--${state}`" aria-hidden="true">
+  <div
+    class="chara-wrap relative flex h-full items-end justify-center"
+    :class="`chara-wrap--${state}`"
+    aria-hidden="true"
+  >
     <!-- 思考：头顶浮动的「…」气泡 -->
     <div v-if="state === 'thinking'" class="think-bubble font-hand">…</div>
     <!-- 说话：两枚音符交错上飘 -->
@@ -83,13 +87,7 @@ defineProps<{ state: CharaState }>()
 </template>
 
 <style scoped>
-.chara-wrap {
-  position: relative;
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
+/* wrapper 结构已原子化到模板 class；以下动画/歪头/浮动装饰留 CSS */
 
 /* idle 呼吸：轻微起伏 + 极小的缩放，以脚底为原点（贴地不飘） */
 .chara {

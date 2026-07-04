@@ -13,23 +13,19 @@ withDefaults(defineProps<{ tone?: BadgeTone; size?: 'sm' | 'md' }>(), {
 </script>
 
 <template>
-  <span class="pbadge" :class="[`tone-${tone}`, `is-${size}`]"><slot /></span>
+  <span
+    class="pbadge inline-flex items-center gap-[0.25em] rounded-[8px] whitespace-nowrap px-[0.55em] py-[0.1em] text-[0.8rem] leading-[1.5]"
+    :class="[`tone-${tone}`, `is-${size}`]"
+    ><slot
+  /></span>
 </template>
 
 <style scoped>
-/* 素纸标签：底/字/描边全走 tokens */
+/* 素纸标签：底/字走 tokens，描边 color-mix 派生（结构声明已原子化到模板 class） */
 .pbadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25em;
-  padding: 0.1em 0.55em;
-  border-radius: 8px;
   border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
   background: var(--paper);
   color: var(--ink);
-  font-size: 0.8rem;
-  line-height: 1.5;
-  white-space: nowrap;
 }
 .is-sm {
   font-size: 0.72rem;

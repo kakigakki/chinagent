@@ -27,7 +27,7 @@ function toggleSpeak() {
 </script>
 
 <template>
-  <div class="note relative p-3 text-sm">
+  <div class="note relative rounded-[var(--radius-card)] p-3 text-sm shadow-[var(--shadow-soft)]">
     <div class="mb-1 flex items-center gap-2">
       <BaseBadge :tone="tone">{{ label }}</BaseBadge>
     </div>
@@ -58,9 +58,7 @@ function toggleSpeak() {
 .note {
   background: color-mix(in srgb, var(--honey) 16%, var(--paper));
   border: var(--border-sketch);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-soft);
-  transform: rotate(-0.6deg);
+  transform: rotate(-0.6deg); /* nth-child 交替方向，与伪类组合，留 CSS（圆角/软影已原子化） */
 }
 .note:nth-child(even) {
   transform: rotate(0.7deg);

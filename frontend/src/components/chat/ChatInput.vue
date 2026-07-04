@@ -45,25 +45,28 @@ function onKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <footer class="composer flex items-end gap-1" :class="{ 'composer--disabled': disabled }">
+  <footer
+    class="composer flex items-end gap-1 rounded-[var(--radius-card)] bg-[#fffdf8] pt-[0.35rem] pr-[0.4rem] pb-[0.35rem] pl-[0.3rem] shadow-[0_3px_12px_rgba(63,58,51,0.12)]"
+    :class="{ 'composer--disabled': disabled }"
+  >
     <textarea
       ref="inputEl"
       v-model="text"
       :disabled="disabled"
       rows="1"
-      class="composer-input flex-1 resize-none"
+      class="composer-input flex-1 resize-none overflow-y-hidden border-0 px-[0.55rem] py-[0.35rem] text-[var(--ink)]"
       placeholder="用中文聊天（Enter 发送，Shift+Enter 换行）"
       @keydown="onKeydown"
     />
     <!-- 寄出邮戳：圆形抹茶按钮 + 纸飞机。空/回复中/面板开 → 禁用。 -->
     <button
-      class="send-stamp"
+      class="send-stamp inline-flex h-[2.4rem] w-[2.4rem] shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-[var(--matcha)] text-[#fffdf8] shadow-[var(--shadow-soft)]"
       :disabled="disabled || loading || !text.trim()"
       :title="loading ? '小梅正在回复…' : '发送（Enter）'"
       @click="doSend"
     >
-      <span v-if="loading" class="send-spinner" aria-hidden="true" />
-      <svg v-else viewBox="0 0 24 24" class="send-plane" aria-hidden="true">
+      <span v-if="loading" class="send-spinner h-[1.05rem] w-[1.05rem] rounded-full" aria-hidden="true" />
+      <svg v-else viewBox="0 0 24 24" class="send-plane h-[1.15rem] w-[1.15rem] translate-x-[1px]" aria-hidden="true">
         <path
           d="M3.2 11.3 20 4.2c.7-.3 1.4.4 1.1 1.1l-7.1 16.8c-.3.7-1.3.6-1.5-.1l-1.9-6.2a1 1 0 0 0-.6-.6l-6.2-1.9c-.7-.2-.8-1.2-.1-1.5Z"
           fill="currentColor"
@@ -79,11 +82,7 @@ function onKeydown(e: KeyboardEvent) {
    + 清晰描边 + 卡片圆角 + 浮起阴影；聚焦时描边染抹茶 + 光晕。
    （之前用 --paper + 14% 淡墨边，和同色背景糊在一起，看着不像便签——加大对比。） */
 .composer {
-  background: #fffdf8;
   border: 1.5px solid color-mix(in srgb, var(--ink) 22%, transparent);
-  border-radius: var(--radius-card);
-  box-shadow: 0 3px 12px rgba(63, 58, 51, 0.12);
-  padding: 0.35rem 0.4rem 0.35rem 0.3rem;
   transition:
     border-color var(--dur-quick, 150ms) ease,
     box-shadow var(--dur-quick, 150ms) ease;
@@ -110,12 +109,8 @@ function onKeydown(e: KeyboardEvent) {
   );
   background-attachment: local;
   background-position: 0 0.5em; /* 下移半行，让横线落在文字下缘（不穿过字） */
-  border: none;
-  color: var(--ink);
-  font: inherit;
-  line-height: 1.5;
-  padding: 0.35rem 0.55rem;
-  overflow-y: hidden; /* 高度与滚动条都由 autosize() 用 JS 控制（最多 4 行） */
+  font: inherit; /* 继承便笺字体，无干净原子等价，留 CSS（边框/字色/内距/overflow 已原子化） */
+  line-height: 1.5; /* 必须在 font:inherit 之后：格纹周期与 autosize 量高都依赖它，不外移到 class（会被 font 简写覆写） */
 }
 .composer-input:focus {
   outline: none;
@@ -124,20 +119,9 @@ function onKeydown(e: KeyboardEvent) {
   color: color-mix(in srgb, var(--ink) 42%, transparent);
 }
 
-/* 寄出邮戳：圆形抹茶实底 + 纸飞机白 icon；按下 squish；禁用变浅 */
+/* 寄出邮戳：圆形抹茶实底 + 纸飞机白 icon（结构/尺寸/圆角/底色/字色/影已原子化）；
+   transition + hover/active/disabled/focus-visible 组合态留 CSS */
 .send-stamp {
-  flex-shrink: 0;
-  width: 2.4rem;
-  height: 2.4rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: 50%;
-  background: var(--matcha);
-  color: #fffdf8;
-  cursor: pointer;
-  box-shadow: var(--shadow-soft);
   transition:
     transform 100ms ease,
     background var(--dur-quick, 150ms) ease,
@@ -158,33 +142,16 @@ function onKeydown(e: KeyboardEvent) {
   outline: 2px solid color-mix(in srgb, var(--matcha) 60%, transparent);
   outline-offset: 2px;
 }
-.send-plane {
-  width: 1.15rem;
-  height: 1.15rem;
-  transform: translateX(1px); /* 视觉居中：纸飞机重心偏左 */
-}
-
-/* 回复中的转圈（替代纸飞机） */
+/* 回复中的转圈（替代纸飞机）：尺寸/圆角已原子化；派生色描边 + 动画留 CSS */
 .send-spinner {
-  width: 1.05rem;
-  height: 1.05rem;
   border: 2px solid color-mix(in srgb, #fffdf8 45%, transparent);
   border-top-color: #fffdf8;
-  border-radius: 50%;
   animation: send-spin 0.7s linear infinite;
 }
 @keyframes send-spin {
   to {
     transform: rotate(360deg);
   }
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
 }
 
 @media (prefers-reduced-motion: reduce) {

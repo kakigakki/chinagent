@@ -6,16 +6,16 @@ withDefaults(defineProps<{ size?: 'xs' | 'sm' }>(), { size: 'sm' })
 </script>
 
 <template>
-  <span class="dots" :class="`dots--${size}`" aria-hidden="true"><i /><i /><i /></span>
+  <span
+    class="dots inline-flex items-center gap-[4px] align-middle"
+    :class="`dots--${size}`"
+    aria-hidden="true"
+    ><i /><i /><i
+  /></span>
 </template>
 
 <style scoped>
-.dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  vertical-align: middle;
-}
+/* 墨点子元素 + @keyframes 跳动动画留 CSS；wrapper 结构已原子化到模板 class */
 .dots i {
   display: block;
   width: 6px;

@@ -17,30 +17,24 @@ withDefaults(
 </script>
 
 <template>
-  <button class="hbtn" :class="[`is-${variant}`, `is-${size}`]" :disabled="disabled || loading">
+  <button
+    class="hbtn font-hand inline-flex cursor-pointer items-center justify-center gap-[0.4rem] whitespace-nowrap rounded-[var(--radius-btn)] px-4 py-[0.45rem] text-[0.95rem] leading-[1.2]"
+    :class="[`is-${variant}`, `is-${size}`]"
+    :disabled="disabled || loading"
+  >
     <BaseDots v-if="loading" />
     <slot v-else />
   </button>
 </template>
 
 <style scoped>
-/* 公共形：手写体 + 按钮圆角 + 手绘描边 + 软影（贴纸感） */
+/* 公共形：手绘描边 + 软影（贴纸感）——结构/字体/圆角已原子化到模板 class；
+   底色/字色/描边/影/transition 因组合态·派生色留此。 */
 .hbtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  font-family: var(--font-hand);
-  font-size: 0.95rem;
-  line-height: 1.2;
-  padding: 0.45rem 1rem;
-  border-radius: var(--radius-btn);
   border: var(--border-sketch);
   background: var(--paper);
   color: var(--ink);
   box-shadow: var(--shadow-soft);
-  cursor: pointer;
-  white-space: nowrap;
   transition:
     transform 100ms ease,
     background var(--dur-quick, 150ms) ease,

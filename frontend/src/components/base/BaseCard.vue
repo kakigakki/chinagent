@@ -7,7 +7,7 @@ defineProps<{ clickable?: boolean }>()
 
 <template>
   <div
-    class="paper-card p-3"
+    class="paper-card rounded-[var(--radius-card)] bg-[var(--paper)] p-3 shadow-[var(--shadow-soft)]"
     :class="clickable ? 'paper-card--clickable cursor-pointer transition-colors' : ''"
   >
     <slot />
@@ -15,11 +15,10 @@ defineProps<{ clickable?: boolean }>()
 </template>
 
 <style scoped>
+/* 手绘描边（--border-sketch 整条 shorthand，无干净原子等价）留 CSS；
+   底色/圆角/软影已原子化到模板 class。 */
 .paper-card {
-  background: var(--paper);
   border: var(--border-sketch);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-soft);
 }
 /* hover：往深一度的纸靠一点（原 hover:bg-base-300 的 tokens 版） */
 .paper-card--clickable:hover {

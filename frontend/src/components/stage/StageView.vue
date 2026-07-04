@@ -90,7 +90,7 @@ function toggleCollapsed() {
 
 <template>
   <section
-    class="stage relative w-full overflow-hidden lg:h-full"
+    class="stage relative w-full overflow-hidden rounded-[var(--radius-card)] bg-[var(--paper-deep)] shadow-[var(--shadow-soft)] lg:h-full lg:rounded-none lg:shadow-none"
     :class="collapsed ? 'h-24' : 'h-[40vh]'"
     :style="{ '--chara-accent': chara.accent }"
   >
@@ -107,7 +107,7 @@ function toggleCollapsed() {
           <template v-else>{{ subtitleText || chara.tagline }}</template>
         </p>
       </div>
-      <button class="stage-btn" title="展开舞台" @click="toggleCollapsed">▾ 展开</button>
+      <button class="stage-btn cursor-pointer rounded-[var(--radius-btn)] border-0 bg-transparent px-[0.5rem] py-[0.15rem] text-[0.8rem] text-[var(--ink)]" title="展开舞台" @click="toggleCollapsed">▾ 展开</button>
     </div>
 
     <!-- ══ 完整舞台（折叠时在 <lg 隐藏，桌面永远显示） ══ -->
@@ -155,26 +155,40 @@ function toggleCollapsed() {
       </div>
 
       <!-- [信息层] 左上名牌 -->
-      <div class="nameplate font-hand absolute left-3 top-3 px-3 py-1">
+      <div
+        class="nameplate font-hand absolute left-3 top-3 rounded-[10px] bg-[var(--chara-accent)] px-3 py-1 text-[1rem] leading-[1.5] text-[#fffdf8] shadow-[var(--shadow-soft)]"
+      >
         {{ chara.name }}
-        <span class="nameplate-tagline">{{ chara.tagline }}</span>
+        <span class="ml-[2px] text-[0.72rem] opacity-85">{{ chara.tagline }}</span>
       </div>
       <!-- [信息层] 场景名+进度徽章+折叠按钮。移动端右上；桌面端移到左侧（名牌下方），
            否则会被右边浮起的聊天纸面盖住。 -->
       <div class="absolute right-2 top-2 flex items-center gap-1 lg:left-3 lg:right-auto lg:top-14">
-        <div v-if="activeScript" class="scene-badge font-hand px-3 py-1 text-sm">
+        <div
+          v-if="activeScript"
+          class="scene-badge font-hand rounded-full bg-[rgba(250,246,239,0.9)] px-3 py-1 text-sm text-[var(--ink)] shadow-[var(--shadow-soft)]"
+        >
           {{ activeScript.title }}
           <BaseBadge v-if="progressText" tone="brick" class="ml-1 align-middle">
             {{ progressText }}
           </BaseBadge>
         </div>
-        <button class="stage-btn lg:hidden" title="折叠舞台" @click="toggleCollapsed">▴</button>
+        <button
+          class="stage-btn cursor-pointer rounded-[var(--radius-btn)] border-0 bg-transparent px-[0.5rem] py-[0.15rem] text-[0.8rem] text-[var(--ink)] lg:hidden"
+          title="折叠舞台"
+          @click="toggleCollapsed"
+        >
+          ▴
+        </button>
       </div>
 
       <!-- [台词层] 底部字幕条：小梅当前句。桌面端隐藏——右边的聊天纸面已完整显示台词，
            舞台上再来一条会和它打架；移动端舞台是独立顶栏、聊天在下方，字幕才有价值。 -->
-      <div v-if="lastAssistant" class="subtitle absolute inset-x-3 bottom-3 px-4 py-2 lg:hidden">
-        <p class="font-hand subtitle-text">
+      <div
+        v-if="lastAssistant"
+        class="subtitle absolute inset-x-3 bottom-3 rounded-[var(--radius-bubble)] bg-[rgba(250,246,239,0.9)] px-4 py-2 shadow-[var(--shadow-soft)] lg:hidden"
+      >
+        <p class="font-hand subtitle-text line-clamp-3 leading-[1.6] text-[var(--ink)]">
           <BaseDots v-if="subtitleWaiting" class="opacity-70" />
           <template v-else>{{ subtitleText }}</template>
         </p>
@@ -184,32 +198,22 @@ function toggleCollapsed() {
 </template>
 
 <style scoped>
-/* 舞台外框：纸感面板 + 手绘描边（移动端 = 顶部独立盒） */
+/* 舞台外框：手绘描边（移动端 = 顶部独立盒）——底色/圆角/软影已原子化（含 lg: 移除）到模板 class。
+   手绘描边 shorthand 与桌面端移除留 CSS。 */
 .stage {
-  background: var(--paper-deep);
   border: var(--border-sketch);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-soft);
 }
-/* 桌面端「同桌喫茶」：去掉盒子的边框/圆角/阴影，让背景铺满整页、立绘无框站在场景里。
+/* 桌面端「同桌喫茶」：去掉盒子的边框，让背景铺满整页、立绘无框站在场景里。
    背景层是 absolute inset-0 覆盖，所以 .stage 本身的 paper-deep 底其实看不到，去掉框即可。 */
 @media (min-width: 1024px) {
   .stage {
     border: none;
-    border-radius: 0;
-    box-shadow: none;
   }
 }
 
-/* 舞台上的透明小按钮（展开/折叠）：ghost 风——无底无边，hover 时一层淡墨、按下 squish */
+/* 舞台上的透明小按钮（展开/折叠）：ghost 风（结构/底/字/圆角已原子化）；
+   transition + hover/active/focus-visible 组合态留 CSS */
 .stage-btn {
-  border: none;
-  background: transparent;
-  color: var(--ink);
-  font-size: 0.8rem;
-  padding: 0.15rem 0.5rem;
-  border-radius: var(--radius-btn);
-  cursor: pointer;
   transition:
     background var(--dur-quick, 150ms) ease,
     transform 100ms ease;
@@ -244,46 +248,20 @@ function toggleCollapsed() {
   border: var(--border-sketch);
 }
 
-/* 名牌：角色点缀色的小木牌，手写体 + 轻微歪斜（手作感） */
+/* 名牌：角色点缀色的小木牌，手写体 + 轻微歪斜（手作感）——底/字/圆角/影/尺寸已原子化，
+   仅歪斜 transform 留 CSS（tagline 全原子化，class 已删）。 */
 .nameplate {
-  background: var(--chara-accent);
-  color: #fffdf8;
-  border-radius: 10px;
-  box-shadow: var(--shadow-soft);
   transform: rotate(-2deg);
-  font-size: 1rem;
-  line-height: 1.5;
-}
-.nameplate-tagline {
-  font-size: 0.72rem;
-  opacity: 0.85;
-  margin-left: 2px;
 }
 
-/* 场景徽章：奶油纸小条 */
+/* 场景徽章：奶油纸小条——手绘描边留 CSS（其余已原子化） */
 .scene-badge {
-  background: rgba(250, 246, 239, 0.9);
   border: var(--border-sketch);
-  border-radius: 999px;
-  color: var(--ink);
-  box-shadow: var(--shadow-soft);
 }
 
-/* 字幕条：半透明纸白，最多 3 行（完整历史在聊天流里，舞台只演当下） */
+/* 字幕条：半透明纸白，最多 3 行——手绘描边留 CSS（底/圆角/影/line-clamp/字色/行高已原子化） */
 .subtitle {
-  background: rgba(250, 246, 239, 0.9);
   border: var(--border-sketch);
-  border-radius: var(--radius-bubble);
-  box-shadow: var(--shadow-soft);
-}
-.subtitle-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
-  color: var(--ink);
-  line-height: 1.6;
 }
 
 /* 真立绘的三态动效（与 PlaceholderChara 同语义） */

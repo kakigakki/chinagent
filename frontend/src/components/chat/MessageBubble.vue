@@ -41,12 +41,18 @@ function toggleSpeak() {
 <template>
   <div class="my-2 flex" :class="isUser ? 'justify-end' : 'justify-start'">
     <!-- 用户：纯文本，保留换行 -->
-    <div v-if="isUser" class="bubble bubble-user whitespace-pre-wrap">
+    <div
+      v-if="isUser"
+      class="bubble bubble-user max-w-[82%] whitespace-pre-wrap rounded-[var(--radius-bubble)] rounded-br-[6px] bg-[var(--matcha)] px-[0.9rem] py-[0.55rem] leading-[1.65] text-[var(--color-primary-content,#fffdf8)] shadow-[var(--shadow-soft)] [overflow-wrap:anywhere]"
+    >
       {{ message.content }}
     </div>
     <!-- AI：markdown 渲染后的 HTML（markdown-it 已转义原始 HTML，安全）；拼音模式下换注音。
          小梅的台词用手写体（font-hand），与舞台字幕同一层视觉 -->
-    <div v-else class="bubble bubble-chara font-hand">
+    <div
+      v-else
+      class="bubble bubble-chara font-hand max-w-[82%] rounded-[var(--radius-bubble)] rounded-bl-[6px] bg-[var(--paper)] px-[0.9rem] py-[0.55rem] leading-[1.65] text-[var(--ink)] shadow-[var(--shadow-soft)] [overflow-wrap:anywhere]"
+    >
       <!-- 音声同步显示：藏着的消息只给"正在说话"三点动画，正文和 🔊 都不渲染 -->
       <BaseDots v-if="message.hidden" class="opacity-70" />
       <template v-else-if="message.content">
@@ -69,28 +75,9 @@ function toggleSpeak() {
 </template>
 
 <style scoped>
-/* 气泡公共形：绘本大圆角 + 软影。宽度上限留出留白（绘本不顶格）。 */
-.bubble {
-  max-width: 82%;
-  padding: 0.55rem 0.9rem;
-  border-radius: var(--radius-bubble);
-  box-shadow: var(--shadow-soft);
-  line-height: 1.65;
-  overflow-wrap: anywhere; /* 长串（URL/拼音）不撑破气泡 */
-}
-
-/* 小梅：纸白底 + 手绘描边，朝向角色的那只角收小（对白尾巴的极简暗示） */
+/* 气泡公共形/底色/尾巴圆角已原子化到模板 class；
+   小梅气泡的手绘描边（--border-sketch 整条 shorthand，无干净原子等价）留此。 */
 .bubble-chara {
-  background: var(--paper);
   border: var(--border-sketch);
-  color: var(--ink);
-  border-bottom-left-radius: 6px;
-}
-
-/* 用户：抹茶底白字（字色借 kissaten 主题的 primary-content，不另立字面量），尾巴在右 */
-.bubble-user {
-  background: var(--matcha);
-  color: var(--color-primary-content, #fffdf8);
-  border-bottom-right-radius: 6px;
 }
 </style>

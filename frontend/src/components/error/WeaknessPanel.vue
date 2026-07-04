@@ -67,7 +67,7 @@ function masteryLabel(state: MasteryState): string {
         <div
           v-for="(row, ri) in group.items"
           :key="`${row.type}|${row.correction}`"
-          class="weakness-row stagger-in flex flex-wrap items-center gap-2 p-3 text-sm"
+          class="weakness-row stagger-in flex flex-wrap items-center gap-2 rounded-[var(--radius-card)] bg-[var(--paper)] p-3 text-sm shadow-[var(--shadow-soft)]"
           :style="{ '--stagger-i': ri }"
         >
           <BaseBadge :tone="ERROR_TYPE_TONE[row.type] ?? 'ghost'">
@@ -87,11 +87,8 @@ function masteryLabel(state: MasteryState): string {
 </template>
 
 <style scoped>
-/* 弱点条目：纸白小卡（M4.4 Step 3——只换壳：底色/描边/圆角/软影全走 tokens，结构不动） */
+/* 弱点条目：手绘描边留 CSS（--border-sketch 整条 shorthand）；底色/圆角/软影已原子化到模板 class */
 .weakness-row {
-  background: var(--paper);
   border: var(--border-sketch);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-soft);
 }
 </style>

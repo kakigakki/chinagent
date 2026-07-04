@@ -14,7 +14,7 @@ function onChange(e: Event) {
 <template>
   <input
     type="checkbox"
-    class="pswitch"
+    class="pswitch relative h-[1.35rem] w-[2.4rem] shrink-0 cursor-pointer appearance-none rounded-[999px]"
     :checked="checked"
     :disabled="disabled"
     @change="onChange"
@@ -22,16 +22,11 @@ function onChange(e: Event) {
 </template>
 
 <style scoped>
+/* 轨道：手绘描边 + 深纸底（关态）+ transition（结构/尺寸/圆角已原子化到模板 class）；
+   ::after 滑块 / :checked 开态 / 派生色留 CSS */
 .pswitch {
-  appearance: none;
-  position: relative;
-  width: 2.4rem;
-  height: 1.35rem;
-  border-radius: 999px;
   border: var(--border-sketch);
   background: var(--paper-deep);
-  cursor: pointer;
-  flex-shrink: 0;
   transition: background var(--dur-gentle, 220ms) ease;
 }
 /* 滑块：纸白圆点，左右滑动带一点 --ease-pop 的弹性 */
