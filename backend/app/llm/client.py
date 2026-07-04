@@ -178,11 +178,17 @@ def complete_structured(
     response_model: type[_TModel],
     max_retries: int = 2,
     user_id: str | None = None,
+    model: str | None = None,
 ) -> _TModel:
     """非流式：让 LLM 返回一个 response_model（Pydantic 类）的实例。供应商无关。
 
     user_id 用于把 trace 归到对应用户（目前仅 OpenAI drop-in 路径生效）。
+    model（M5）：结构化任务**默认走便宜的识别档**（settings.detect_model）——识别 / 补词 / 翻译
+    这类窄任务小模型够用。但个别任务（如自定义脚本生成，要造出粒度对齐内置脚本的完整场景）
+    对质量要求更高，可显式传入对话档模型名（settings.model）覆盖。None = 沿用识别档，旧调用不变。📘[手册:⑩]
     """
+    # 没显式指定就沿用识别档（保持所有旧调用一字不变）。📘[手册:⑩]
+    used_model = model or settings.detect_model
     full_messages = [{"role": "system", "content": system}, *messages]
     # 限制输出长度的参数名两家不同：Anthropic 用 max_tokens；新一代 OpenAI 用
     # max_completion_tokens。标成 dict[str, Any] 是为了下面 **展开时不被 pyright 误判。📘[手册:⑱]
@@ -196,11 +202,9 @@ def complete_structured(
         # Anthropic：手写 Langfuse 记录。create_with_completion 比 create 多返回一个
         # 「原始 completion」，里头带 token 用量，拿来喂给 Langfuse 算成本。
         client = _get_instructor_anthropic()
-        with observe_generation(
-            "error-detection", settings.detect_model, full_messages, token_limit
-        ) as gen:
+        with observe_generation("error-detection", used_model, full_messages, token_limit) as gen:
             result, completion = client.chat.completions.create_with_completion(
-                model=settings.detect_model,
+                model=used_model,
                 messages=full_messages,
                 response_model=response_model,
                 max_retries=max_retries,
@@ -218,7 +222,7 @@ def complete_structured(
         if user_id:
             extra["metadata"] = {"langfuse_user_id": user_id}
     return client.chat.completions.create(
-        model=settings.detect_model,
+        model=used_model,
         messages=full_messages,
         response_model=response_model,
         max_retries=max_retries,

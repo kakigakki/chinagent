@@ -15,6 +15,8 @@
    —— 详见 PYTHON_NOTES.md
 """
 
+from sqlmodel import Session
+
 from app.prompts import TUTOR_SYSTEM_PROMPT
 from app.schemas.script import Beat, Script
 
@@ -437,11 +439,31 @@ def list_scripts() -> list[Script]:
 
 
 def get_script(script_id: str) -> Script | None:
-    """按 id 取一个脚本；找不到返回 None。
+    """按 id 取一个**内置**脚本；找不到返回 None。
 
     `next(生成器表达式, 默认值)` ≈ JS 的 .find(...)。📘[手册:⑮]
+    只查内置库（不碰数据库）——纯函数、可被离线调用（CLI / evals）。要连自定义脚本一起解析
+    的调用方（chat / detect）用下面的 get_script_for。
     """
     return next((s for s in _SCRIPTS if s.id == script_id), None)
+
+
+def get_script_for(session: Session, user_id: str, script_id: str) -> Script | None:
+    """按 id 取一个脚本，**先查内置、再查该用户自定义**；都没有返回 None（M5 Part B）。
+
+    chat / detect 拿一个 script_id 时要能同时命中内置脚本和用户自建脚本——两者在前端是一张列表。
+    内置优先（不碰数据库、也不会被自定义脚本抢占内置 id）；内置没有再查自定义（带 user_id 校验，
+    别人的脚本查不到）。get_script（纯内置、零 DB）保留给 CLI / evals 等无 session 的场景。
+
+    延迟到函数内 import custom_scripts：避免模块顶层「scripts ↔ custom_scripts」互相 import 成环
+    （custom_scripts 顶层已 import 本模块的兄弟件）。📘[手册:①]
+    """
+    builtin = get_script(script_id)
+    if builtin is not None:
+        return builtin
+    from app.services import custom_scripts
+
+    return custom_scripts.get_custom(session, user_id, script_id)
 
 
 # ── 脚本引擎：把脚本拼成「场景版系统提示词」──────────────────────────

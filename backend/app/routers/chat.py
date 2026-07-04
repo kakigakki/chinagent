@@ -26,7 +26,7 @@ from app.prompts import (
 from app.routers.deps import get_user_id
 from app.schemas.chat import ChatRequest
 from app.services import error_store, vocab_store
-from app.services.scripts import build_script_system_prompt, get_script
+from app.services.scripts import build_script_system_prompt, get_script_for
 
 # 本模块专用的 logger（名字 = 模块路径），错误会打进 uvicorn 的日志里。
 logger = logging.getLogger(__name__)
@@ -49,7 +49,8 @@ def chat_stream(
     base = TUTOR_SYSTEM_PROMPT
     is_free_chat = True  # M4.5：自由聊天 = 没进任何场景脚本
     if req.script_id:
-        script = get_script(req.script_id)
+        # M5：先查内置、再查该用户自定义——两类脚本在前端是一张列表，都要能解析。
+        script = get_script_for(session, user_id, req.script_id)
         if script:
             base = build_script_system_prompt(script, req.beat_index)
             is_free_chat = False  # 场景模式：beat/纠错已占满注入预算，不再塞生词

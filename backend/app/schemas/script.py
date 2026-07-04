@@ -6,7 +6,7 @@
 📘 本文件涉及的难语法：② 类型注解 / ⑩ 取默认值 / ⑪ Pydantic模型 —— 详见 PYTHON_NOTES.md
 """
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 # 一个「对话节点」。脚本不写逐字稿，只写「这一步要干什么」，具体台词由 LLM 现场生成。
@@ -30,3 +30,16 @@ class Script(BaseModel):
     branches: str  # 自适应分支说明
     success: str  # 完成标志
     adapt_rules: str | None = None  # 留空就用引擎里的通用规则 📘[手册:②⑩]
+
+
+class GenerateScriptRequest(BaseModel):
+    """POST /scripts/generate 的请求体（M5 Part B）：用户想练的场景 + 目标难度。
+
+    校验在这层做（同 ChatRequest 的口径）：description 限 1~200 字、hsk_level 限 1~6，
+    非法输入直接 422 拦下，不流进 LLM 调用。📘[手册:⑲]
+    """
+
+    # 自然语言场景描述。min_length=1 挡空串；max_length=200 挡"贴一整篇文章进来"。
+    description: str = Field(min_length=1, max_length=200)
+    # 目标 HSK 难度（1~6）。ge/le 把越界值挡在校验层。
+    hsk_level: int = Field(ge=1, le=6)
