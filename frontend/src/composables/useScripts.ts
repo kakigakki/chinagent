@@ -12,6 +12,17 @@ export function useScripts() {
 
   async function load() {
     if (scripts.value.length || loading.value) return // 已加载或正在加载就不重复拉
+    await fetchInto()
+  }
+
+  // 强制重拉（绕过 load 的缓存守卫）：M5 存/删自定义脚本后列表会变，得无条件刷新。
+  async function reload() {
+    if (loading.value) return // 只挡「正在拉」的并发，不看已有缓存
+    await fetchInto()
+  }
+
+  // 实际拉取（load / reload 共用）：管好 loading/error，成功覆盖 scripts。
+  async function fetchInto() {
     loading.value = true
     error.value = null
     try {
@@ -23,5 +34,5 @@ export function useScripts() {
     }
   }
 
-  return { scripts, loading, error, load }
+  return { scripts, loading, error, load, reload }
 }

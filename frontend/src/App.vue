@@ -12,6 +12,7 @@ import StageView from '@/components/stage/StageView.vue'
 import VocabPanel from '@/components/vocab/VocabPanel.vue'
 import { useChat } from '@/composables/useChat'
 import { useScripts } from '@/composables/useScripts'
+import { deleteScript, saveScript } from '@/api/scriptApi'
 import type { Script, StoredErrorOut, VocabOut } from '@/types'
 
 const {
@@ -28,7 +29,7 @@ const {
   exitScript,
   setHskLevel,
 } = useChat()
-const { scripts, loading: scriptsLoading, error: scriptsError, load } = useScripts()
+const { scripts, loading: scriptsLoading, error: scriptsError, load, reload } = useScripts()
 
 // 进页面就把脚本列表拉好（选择面板要用）。
 onMounted(load)
@@ -70,6 +71,29 @@ function onSelect(id: string) {
 function onExit() {
   exitScript()
   pickerOpen.value = false
+}
+
+// M5 Part B：保存自定义脚本 → 落库 → 强制重拉列表（reload 绕缓存守卫）→ 直接选中新脚本开练。
+async function onSaveScript(script: Script) {
+  try {
+    const saved = await saveScript(script)
+    await reload() // 存后列表变了，load 的缓存守卫会拦，必须 reload
+    pickerOpen.value = false
+    startScript(saved.id)
+  } catch (e) {
+    // 失败时保持面板打开（ScriptPicker 内已有内联错误位；这里兜底打日志）。
+    console.error('保存脚本失败', e)
+  }
+}
+
+// 删自定义脚本 → 删库 → 重拉列表（面板留在列表视图，用户可继续挑）。
+async function onDeleteScript(id: string) {
+  try {
+    await deleteScript(id)
+    await reload()
+  } catch (e) {
+    console.error('删除脚本失败', e)
+  }
 }
 
 // 打开弱点面板：每次打开都重新拉一遍 /errors（数据每轮对话都可能变，别用缓存）。
@@ -158,8 +182,11 @@ async function loadVocab() {
         :scripts="scripts"
         :loading="scriptsLoading"
         :error="scriptsError"
+        :hsk-level="hskLevel"
         @select="onSelect"
         @cancel="pickerOpen = false"
+        @save="onSaveScript"
+        @delete="onDeleteScript"
       />
       <WeaknessPanel
         v-else-if="weaknessOpen"
