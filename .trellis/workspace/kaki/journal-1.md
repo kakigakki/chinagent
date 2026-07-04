@@ -74,3 +74,8 @@
 - 閉環実測成功：手動加词（熊猫→拼音/日语义/to_review）→ 推薦（HSK3 で 地铁/超市/附近）→ 到期词が自由聊天で小梅の可愛い人設のまま自然に登場。
 - 判定は本期見送り（detect を四合一にして evals 回帰させる危険回避、PRD §6 降級）。自然復現判定は M5。
 - M4.4/M4.5 とも UI 真機目検がユーザー側で未完＝両方まとめて署名待ち。
+
+## 2026-07-04 前端重构：手机 burger header + 全组件原子CSS化（工程完了、签收待）
+- 手机 header 独立成 ☰ burger 菜单（桌面 inline 不变），修中文 h1 逐字换行撑高的 bug。抽 SettingsRows 桌面/手机共用。
+- CLAUDE.md 新增「原子CSS优先」规则并回溯到 13 组件：静态声明搬 Tailwind 原子类，keyframes/伪元素/popover/color-mix/组合态留 scoped CSS。教训沉淀：Tailwind v4 的 utilities 在 @layer 里，SFC scoped CSS 不分层→无层的会盖过原子类，size 变体靠这个特性仍生效（子 agent 正确处理）。
+- 全程 build 绿；视觉签收并入 M4.4 那批（连同立绘 thinking/speaking 待补）。
