@@ -32,7 +32,7 @@ function ensure(): AudioContext | null {
   }
 }
 
-/** 便签「啵」：正弦 300→150Hz 快速滑落 + 80ms 指数衰减（吸盘贴上的短促弹性）。 */
+/** 便签「啵」：正弦 300→150Hz 滑落 + 180ms 指数衰减（吸盘贴上的弹性，拉长给足回响）。 */
 export function pop() {
   const c = ensure()
   if (!c || !master) return
@@ -40,16 +40,16 @@ export function pop() {
   const osc = c.createOscillator()
   osc.type = 'sine'
   osc.frequency.setValueAtTime(300, t)
-  osc.frequency.exponentialRampToValueAtTime(150, t + 0.08)
+  osc.frequency.exponentialRampToValueAtTime(150, t + 0.18)
   const gain = c.createGain()
   gain.gain.setValueAtTime(0.8, t)
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.08)
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18)
   osc.connect(gain).connect(master)
   osc.start(t)
-  osc.stop(t + 0.1)
+  osc.stop(t + 0.2)
 }
 
-/** beat 通过「叮～」：三角波 880Hz 基音 + 1320Hz 泛音，400ms 指数衰减（小铃铛）。 */
+/** beat 通过「叮～」：三角波 880Hz 基音 + 1320Hz 泛音，800ms 指数衰减（小铃铛余音拉长）。 */
 export function ding() {
   const c = ensure()
   if (!c || !master) return
@@ -64,10 +64,10 @@ export function ding() {
     osc.frequency.value = freq
     const gain = c.createGain()
     gain.gain.setValueAtTime(vol, t)
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.4)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.8)
     osc.connect(gain).connect(master)
     osc.start(t)
-    osc.stop(t + 0.42)
+    osc.stop(t + 0.82)
   }
 }
 
@@ -77,10 +77,10 @@ export function paper() {
   const c = ensure()
   if (!c || !master) return
   const t = c.currentTime
-  // [起始偏移, 带通中心Hz, 音量, 时长]：两粒错峰叠出「沙-沙」的纸感。
+  // [起始偏移, 带通中心Hz, 音量, 时长]：两粒错峰叠出「沙——沙」的纸感（拉长，摩擦更充分）。
   for (const [offset, center, vol, dur] of [
-    [0, 1200, 0.5, 0.07],
-    [0.03, 900, 0.32, 0.09],
+    [0, 1200, 0.5, 0.16],
+    [0.06, 900, 0.32, 0.2],
   ] as const) {
     const start = t + offset
     const buffer = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate)
@@ -111,9 +111,9 @@ export function fanfare() {
   // C5 / E5 / G5 / C6 的上行琶音（Hz）；最后一音留长。
   const notes = [523.25, 659.25, 783.99, 1046.5]
   notes.forEach((freq, i) => {
-    const start = t + i * 0.11 // 错峰 110ms 依次点亮
+    const start = t + i * 0.15 // 错峰 150ms 依次点亮（拉开一点，更从容）
     const last = i === notes.length - 1
-    const dur = last ? 0.5 : 0.16 // 末音留长收尾
+    const dur = last ? 1.0 : 0.28 // 末音留长收尾（整体拉长，给足胜利余音）
     // 基音（triangle，柔和）+ 高八度泛音（轻，添亮）。
     for (const [mult, vol] of [
       [1, 0.5],
@@ -132,13 +132,13 @@ export function fanfare() {
   })
 }
 
-/** 场景开场「唰」：白噪声过带通滤波器，150ms 内中心频率 500→2200Hz 上扫（纸页翻过）。 */
+/** 场景开场「唰——」：白噪声过带通滤波器，300ms 内中心频率 500→2200Hz 上扫（纸页翻过，拉长）。 */
 export function page() {
   const c = ensure()
   if (!c || !master) return
   const t = c.currentTime
-  const dur = 0.15
-  // 手工填一段白噪声 buffer（150ms 很短，实时生成开销可忽略）
+  const dur = 0.3
+  // 手工填一段白噪声 buffer（300ms 依旧很短，实时生成开销可忽略）
   const buffer = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate)
   const data = buffer.getChannelData(0)
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
