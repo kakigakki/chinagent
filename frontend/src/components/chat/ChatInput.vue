@@ -21,7 +21,7 @@ function onKeydown(e: KeyboardEvent) {
       v-model="text"
       :disabled="disabled"
       rows="1"
-      class="textarea textarea-bordered paper-input flex-1 resize-none"
+      class="paper-input flex-1 resize-none"
       placeholder="用中文聊天（Enter 发送，Shift+Enter 换行）"
       @keydown="onKeydown"
     />
@@ -41,9 +41,15 @@ function onKeydown(e: KeyboardEvent) {
    聚焦时描边染抹茶（主色反馈）。行为（Enter 发送等）不动。 */
 .paper-input {
   background: var(--paper);
+  color: var(--ink);
   border: var(--border-sketch);
   border-radius: var(--radius-btn);
   box-shadow: var(--shadow-soft);
+  /* daisyUI textarea 退役后自补基础排版（原本由 .textarea 承担） */
+  padding: 0.55rem 0.9rem;
+  font: inherit;
+  line-height: 1.5;
+  min-height: 2.75rem;
 }
 .paper-input:focus {
   outline: none;

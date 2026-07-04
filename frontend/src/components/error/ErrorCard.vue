@@ -5,16 +5,17 @@
 // M4.4 Step 3：视觉改成「老师的便签」——蜂蜜黄便签纸 + 顶部胶带贴角 + 交替小角度歪斜。
 // 颜色只用 tokens（--honey / --border-sketch / --radius-card 经 color-mix 调浅，零新色值）。
 import { computed } from 'vue'
+import BaseBadge from '@/components/base/BaseBadge.vue'
 import PinyinText from '@/components/PinyinText.vue'
 import { useAudio } from '@/composables/useAudio'
-import { ERROR_TYPE_BADGE, ERROR_TYPE_LABELS } from '@/constants/errorTypes'
+import { ERROR_TYPE_LABELS, ERROR_TYPE_TONE } from '@/constants/errorTypes'
 import { pinyinOn } from '@/lib/prefs'
 import type { ErrorRecord } from '@/types'
 
 const props = defineProps<{ error: ErrorRecord }>()
 
 const label = computed(() => ERROR_TYPE_LABELS[props.error.type] ?? props.error.type)
-const badgeClass = computed(() => ERROR_TYPE_BADGE[props.error.type] ?? 'badge-neutral')
+const tone = computed(() => ERROR_TYPE_TONE[props.error.type] ?? 'ghost')
 
 const { speaking, speak, stop } = useAudio()
 const isSpeaking = computed(() => speaking.value === props.error.correction.trim())
@@ -28,18 +29,18 @@ function toggleSpeak() {
 <template>
   <div class="note relative p-3 text-sm">
     <div class="mb-1 flex items-center gap-2">
-      <span class="badge badge-sm" :class="badgeClass">{{ label }}</span>
+      <BaseBadge :tone="tone">{{ label }}</BaseBadge>
     </div>
     <div>
-      <span class="text-error/80 line-through">{{ error.original }}</span>
+      <span class="text-warn/80 line-through">{{ error.original }}</span>
       <span class="mx-1">→</span>
-      <span class="text-success font-semibold">
+      <span class="text-ok font-semibold">
         <PinyinText v-if="pinyinOn" :text="error.correction" />
         <template v-else>{{ error.correction }}</template>
       </span>
       <!-- 朗读"正确说法"：纠错的核心配套——听不到正确音，纠声调等于白纠 -->
       <button
-        class="btn btn-ghost btn-xs ml-1 px-1 align-middle opacity-60 hover:opacity-100"
+        class="icon-btn ml-1 align-middle"
         :title="isSpeaking ? '停止朗读' : '朗读正确说法'"
         @click="toggleSpeak"
       >

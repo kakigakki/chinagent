@@ -11,6 +11,8 @@
 import { computed, ref } from 'vue'
 import PlaceholderChara from './PlaceholderChara.vue'
 import { activeCharacter, type CharaState } from '@/characters'
+import BaseBadge from '@/components/base/BaseBadge.vue'
+import BaseDots from '@/components/base/BaseDots.vue'
 import { useAudio } from '@/composables/useAudio'
 import type { ChatMessage, Script } from '@/types'
 
@@ -101,39 +103,41 @@ function toggleCollapsed() {
       <div class="min-w-0 flex-1">
         <div class="font-hand text-sm font-bold">{{ chara.name }}</div>
         <p class="truncate text-sm" :style="{ color: 'var(--ink-soft)' }">
-          <span v-if="subtitleWaiting" class="loading loading-dots loading-xs opacity-70" />
+          <BaseDots v-if="subtitleWaiting" size="xs" class="opacity-70" />
           <template v-else>{{ subtitleText || chara.tagline }}</template>
         </p>
       </div>
-      <button class="btn btn-ghost btn-xs" title="展开舞台" @click="toggleCollapsed">▾ 展开</button>
+      <button class="stage-btn" title="展开舞台" @click="toggleCollapsed">▾ 展开</button>
     </div>
 
     <!-- ══ 完整舞台（折叠时在 <lg 隐藏，桌面永远显示） ══ -->
     <div class="h-full" :class="collapsed ? 'hidden lg:block' : 'block'">
-      <!-- [背景层] -->
-      <div class="absolute inset-0">
-        <img v-if="sceneUrl" :src="sceneUrl" class="h-full w-full object-cover" alt="" />
-        <div v-else class="stage-bg h-full w-full">
-          <!-- 占位剪影：窗光 + 绿植 + 大圆桌沿（喫茶店的下午） -->
-          <svg
-            class="h-full w-full"
-            viewBox="0 0 800 450"
-            preserveAspectRatio="xMidYMax slice"
-            aria-hidden="true"
-          >
-            <circle cx="640" cy="110" r="95" fill="#f3e3b8" opacity="0.55" />
-            <g opacity="0.45" fill="#7a9b7e">
-              <rect x="86" y="290" width="8" height="80" rx="4" fill="#8b6f52" />
-              <circle cx="90" cy="262" r="34" />
-              <circle cx="64" cy="290" r="24" />
-              <circle cx="116" cy="286" r="26" />
-            </g>
-            <path d="M62 366 h56 l-8 42 h-40 Z" fill="#b98a5e" opacity="0.55" />
-            <ellipse cx="400" cy="478" rx="470" ry="92" fill="#d8bc92" />
-            <ellipse cx="400" cy="486" rx="470" ry="92" fill="#c9a97e" />
-          </svg>
+      <!-- [背景层] 场景切换交叉淡化（design §10：新旧两层同时绝对定位各自 fade） -->
+      <Transition name="stagefade">
+        <div :key="sceneUrl ?? 'default'" class="absolute inset-0">
+          <img v-if="sceneUrl" :src="sceneUrl" class="h-full w-full object-cover" alt="" />
+          <div v-else class="stage-bg h-full w-full">
+            <!-- 占位剪影：窗光 + 绿植 + 大圆桌沿（喫茶店的下午） -->
+            <svg
+              class="h-full w-full"
+              viewBox="0 0 800 450"
+              preserveAspectRatio="xMidYMax slice"
+              aria-hidden="true"
+            >
+              <circle cx="640" cy="110" r="95" fill="#f3e3b8" opacity="0.55" />
+              <g opacity="0.45" fill="#7a9b7e">
+                <rect x="86" y="290" width="8" height="80" rx="4" fill="#8b6f52" />
+                <circle cx="90" cy="262" r="34" />
+                <circle cx="64" cy="290" r="24" />
+                <circle cx="116" cy="286" r="26" />
+              </g>
+              <path d="M62 366 h56 l-8 42 h-40 Z" fill="#b98a5e" opacity="0.55" />
+              <ellipse cx="400" cy="478" rx="470" ry="92" fill="#d8bc92" />
+              <ellipse cx="400" cy="486" rx="470" ry="92" fill="#c9a97e" />
+            </svg>
+          </div>
         </div>
-      </div>
+      </Transition>
 
       <!-- [角色层] 底部对齐，高度约 85% -->
       <div class="absolute inset-x-0 bottom-0 top-[15%] flex items-end justify-center">
@@ -156,19 +160,17 @@ function toggleCollapsed() {
       <div class="absolute right-2 top-2 flex items-center gap-1">
         <div v-if="activeScript" class="scene-badge font-hand px-3 py-1 text-sm">
           {{ activeScript.title }}
-          <span v-if="progressText" class="badge badge-sm badge-accent ml-1 align-middle">
+          <BaseBadge v-if="progressText" tone="brick" class="ml-1 align-middle">
             {{ progressText }}
-          </span>
+          </BaseBadge>
         </div>
-        <button class="btn btn-ghost btn-xs lg:hidden" title="折叠舞台" @click="toggleCollapsed">
-          ▴
-        </button>
+        <button class="stage-btn lg:hidden" title="折叠舞台" @click="toggleCollapsed">▴</button>
       </div>
 
       <!-- [台词层] 底部字幕条：小梅当前句（手写体，与音声同步 reveal 联动） -->
       <div v-if="lastAssistant" class="subtitle absolute inset-x-3 bottom-3 px-4 py-2">
         <p class="font-hand subtitle-text">
-          <span v-if="subtitleWaiting" class="loading loading-dots loading-sm opacity-70" />
+          <BaseDots v-if="subtitleWaiting" class="opacity-70" />
           <template v-else>{{ subtitleText }}</template>
         </p>
       </div>
@@ -183,6 +185,38 @@ function toggleCollapsed() {
   border: var(--border-sketch);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-soft);
+}
+
+/* 舞台上的透明小按钮（展开/折叠）：ghost 风——无底无边，hover 时一层淡墨、按下 squish */
+.stage-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.8rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-btn);
+  cursor: pointer;
+  transition:
+    background var(--dur-quick, 150ms) ease,
+    transform 100ms ease;
+}
+.stage-btn:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.stage-btn:active {
+  transform: scale(0.96);
+}
+.stage-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--matcha) 60%, transparent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-btn {
+    transition: none;
+  }
+  .stage-btn:active {
+    transform: none;
+  }
 }
 
 /* 兜底背景：暖奶油 → 浅抹茶的渐变（默认喫茶店内景图到货前顶班） */

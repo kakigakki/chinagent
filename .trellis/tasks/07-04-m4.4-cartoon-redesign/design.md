@@ -105,3 +105,41 @@ export const activeCharacter = ref(CHARACTERS[0])   // V1 固定小梅
 - 字体包不可用/太大 → 三级降级路径（§2）。
 - 布局重排影响自动滚动/同步 reveal → 现有 MessageList 滚动逻辑保留原样迁移，验收清单逐项过。
 - 整体回滚：前端独立 commit 链，revert 即回旧界面（后端零改动）。
+
+
+## 9. 组件自绘（Q12，弃 daisyUI）
+
+- `npm uninstall daisyui`；style.css 的 kissaten @plugin 块删除，改为直接的 tokens 样式；
+  index.html 的 data-theme 移除。
+- BaseButton：手绘按钮（纸底/抹茶实底两 variant + ghost），--border-sketch、--radius-btn、
+  font-hand，`:active` squish（scale .96，100ms）；loading 态用 BaseDots。
+- BaseBadge：纸标签（小圆角+描边+可选 accent 底）。
+- 新 `BaseDots.vue`：三颗墨点跳动（替代 daisyUI loading-dots 的全部使用点：气泡 hidden/
+  舞台字幕等待/按钮 loading）。
+- HSK select：原生 `<select>` 化妆（纸底描边圆角+自绘下箭头 background-image）。
+- ⚙︎ 菜单：原生 popover API（`popovertarget`），纸面板+手绘描边；键盘 Esc/焦点由浏览器管。
+- 拼音/自动朗读/音效 toggle：`<input type=checkbox>` 自绘手绘开关（轨道抹茶/滑块纸白圆点）。
+- 完成判定：全局 grep 无 `btn|badge|select-|dropdown|toggle|loading-` 等 daisyUI 类名残留。
+
+## 10. 动效体系（Q13，纸的物理）
+
+`src/styles/motion.css`：`--dur-quick:150ms; --dur-gentle:220ms; --dur-stage:400ms;
+--ease-pop:cubic-bezier(.34,1.56,.64,1); --ease-paper:ease-out`。
+- 高频（克制）：消息气泡进场 fade+上移 4px（TransitionGroup，200ms）；按钮 squish；输入框 focus 描边过渡。
+- 低频（戏剧）：
+  - **便签入场**（灵魂时刻）：整卡从 -3° 落下微弹定格到 ±0.7°（scale 1.04→1，350ms --ease-pop），
+    胶带（::before）延迟 ~200ms scaleY 压上——压上瞬间触发音效「啵」。
+  - 面板切换（ScriptPicker/Weakness）：纸片滑入（translateY 8px + fade，220ms）；列表行 stagger 30ms。
+  - 舞台场景背景切换：交叉淡化 400ms。
+- 全部 CSS + Vue Transition/TransitionGroup，零新依赖；`prefers-reduced-motion` 降为纯 fade/无动画。
+
+## 11. 音效（Q14，Web Audio 合成）
+
+`src/lib/sfx.ts`：模块级 AudioContext 单例（首次用户手势后 ensure；`ctx.state !== 'running'`
+时静默跳过——autoplay 策略下绝不报错）。总音量 GainNode ~0.25。
+- `pop()`：正弦 300→150Hz 快速滑落 + 80ms 指数衰减（便签贴上的「啵」）。
+- `ding()`：三角波 880Hz + 1320Hz 泛音，400ms 衰减（beat 通过的「叮～」，触发点=
+  useChat 里 beat_completed===true 推进指针处）。
+- `page()`：带通滤波白噪声 150ms 扫频（场景开场的「唰」，触发点=startScript）。
+- prefs.ts 加 `sfxOn`（默认 true）；⚙︎ 菜单加「音效」开关；每个触发点检查 sfxOn。
+- 便签 pop 的触发：ErrorCardList 的 TransitionGroup enter 钩子（多张便签只响一次/stagger 轻响）。

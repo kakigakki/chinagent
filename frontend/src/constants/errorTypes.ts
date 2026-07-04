@@ -1,3 +1,4 @@
+import type { BadgeTone } from '@/components/base/BaseBadge.vue'
 import type { ErrorType, MasteryState } from '@/types'
 
 // 错误类型的中文显示名（纠错卡上的标签）。
@@ -9,13 +10,14 @@ export const ERROR_TYPE_LABELS: Record<ErrorType, string> = {
   usage: '语用',
 }
 
-// 每种错误类型对应的 daisyUI 徽章配色。
-export const ERROR_TYPE_BADGE: Record<ErrorType, string> = {
-  tone: 'badge-info',
-  vocab: 'badge-secondary',
-  false_friend: 'badge-error',
-  grammar: 'badge-warning',
-  usage: 'badge-accent',
+// 每种错误类型对应的纸标签色调（M4.4 Step 5：daisyUI badge 类退役，改 BaseBadge 的 tone）。
+// 配色语义沿用旧 kissaten 主题：声调=信息蓝、词汇=砖红、同形異義語=警示、语法/语用=蜂蜜黄。
+export const ERROR_TYPE_TONE: Record<ErrorType, BadgeTone> = {
+  tone: 'info',
+  vocab: 'brick',
+  false_friend: 'warn',
+  grammar: 'honey',
+  usage: 'honey',
 }
 
 // ── SRS 掌握度（M3 弱点面板）────────────────────────────────────────
@@ -28,9 +30,9 @@ export const MASTERY_LABELS: Record<MasteryState, string> = {
   mastered: '已掌握',
 }
 
-// 掌握度对应的徽章配色：待复习最醒目（警示）、已掌握最平静（成功）。
-export const MASTERY_BADGE: Record<MasteryState, string> = {
-  to_review: 'badge-warning',
-  learning: 'badge-info',
-  mastered: 'badge-success',
+// 掌握度对应的纸标签色调：待复习最醒目（蜂蜜黄警示）、已掌握最平静（柔和绿）。
+export const MASTERY_TONE: Record<MasteryState, BadgeTone> = {
+  to_review: 'honey',
+  learning: 'info',
+  mastered: 'ok',
 }

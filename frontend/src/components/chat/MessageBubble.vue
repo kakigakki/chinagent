@@ -9,12 +9,13 @@
 // - AI 气泡右下角🔊朗读按钮：走 /tts，失败兜底浏览器 speechSynthesis（useAudio 内部处理）。
 //
 // 07-04 音声同步显示：message.hidden 时（自动朗读开着、音频还没响）不渲染正文和 🔊，
-// 只显示"正在说话"打字指示器（daisyUI 的 loading-dots 三点动画）——文字与声音同时登场。
+// 只显示"正在说话"打字指示器（BaseDots 三颗墨点）——文字与声音同时登场。
 //
-// M4.4 Step 3：气泡手写重做，脱离 daisyUI 的 chat/chat-bubble 类——
+// M4.4 Step 3：气泡手写重做，脱离旧的对话气泡预制类——
 // 小梅=纸白底+手绘描边+手写体（绘本对白），用户=抹茶底白字。
 // 上面三段行为（hidden 三点 / 🔊 / 拼音切换 / markdown 路径）逐字节保持。
 import { computed } from 'vue'
+import BaseDots from '@/components/base/BaseDots.vue'
 import PinyinText from '@/components/PinyinText.vue'
 import { useAudio } from '@/composables/useAudio'
 import { renderMarkdown } from '@/lib/markdown'
@@ -47,14 +48,14 @@ function toggleSpeak() {
          小梅的台词用手写体（font-hand），与舞台字幕同一层视觉 -->
     <div v-else class="bubble bubble-chara font-hand">
       <!-- 音声同步显示：藏着的消息只给"正在说话"三点动画，正文和 🔊 都不渲染 -->
-      <span v-if="message.hidden" class="loading loading-dots loading-sm opacity-70" />
+      <BaseDots v-if="message.hidden" class="opacity-70" />
       <template v-else-if="message.content">
         <PinyinText v-if="pinyinOn" :text="message.content" />
         <div v-else class="markdown-body" v-html="html" />
         <!-- 朗读按钮：气泡内右下角一枚小图标，播放中变 ⏹ -->
         <div class="mt-1 text-right">
           <button
-            class="btn btn-ghost btn-xs px-1 opacity-60 hover:opacity-100"
+            class="icon-btn"
             :title="isSpeaking ? '停止朗读' : '朗读这条回复'"
             @click="toggleSpeak"
           >

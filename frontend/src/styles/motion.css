@@ -1,0 +1,125 @@
+/* M4.4 动效体系（design §10，Q13）：「纸的物理」——频率分层。
+   高频动效克制（气泡浮现/按钮 squish/输入框描边），低频仪式给足戏
+   （便签落下+胶带压角/面板纸片滑入/舞台背景交叉淡化）。
+   全部 CSS + Vue Transition/TransitionGroup，零新依赖；
+   文件末尾的 prefers-reduced-motion 块把一切降为纯 fade/无动画。 */
+:root {
+  --dur-quick: 150ms; /* 高频微反馈：按钮/输入框 */
+  --dur-gentle: 220ms; /* 面板/列表行 */
+  --dur-stage: 400ms; /* 低频仪式：舞台背景切换 */
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1); /* 微弹过冲（便签定格的"啪"） */
+  --ease-paper: ease-out; /* 纸片滑动的自然减速 */
+}
+
+/* ── 高频：消息气泡进场（MessageList 的 TransitionGroup name="msg"） ──
+   只做 enter（fade + 上移 4px，200ms）——leave 不定义 = 移除瞬时完成，
+   不干扰流式内容更新与自动滚动（transform 不占布局，scrollHeight 不受影响）。 */
+.msg-enter-active {
+  transition:
+    opacity 200ms var(--ease-paper),
+    transform 200ms var(--ease-paper);
+}
+.msg-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+/* ── 低频：面板切换（App.vue 的 Transition name="paper"，mode="out-in"） ──
+   纸片滑入：translateY 8px + fade，220ms；离场只快速 fade（旧纸抽走）。 */
+.paper-enter-active {
+  transition:
+    opacity var(--dur-gentle) var(--ease-paper),
+    transform var(--dur-gentle) var(--ease-paper);
+}
+.paper-leave-active {
+  transition: opacity var(--dur-quick) var(--ease-paper);
+}
+.paper-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.paper-leave-to {
+  opacity: 0;
+}
+
+/* ── 列表行 stagger（30ms/行）：弱点面板条目、场景卡片 ──
+   挂 .stagger-in + 内联 --stagger-i（行号）即生效；组件卸载即重置，无需清理。 */
+.stagger-in {
+  animation: rise-in var(--dur-gentle) var(--ease-paper) both;
+  animation-delay: calc(var(--stagger-i, 0) * 30ms);
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* ── 灵魂时刻：便签入场（ErrorCardList 的 TransitionGroup name="note"） ──
+   整卡从 -3° 上方落下，--ease-pop 过冲微弹定格到自身的 ±0.7°（keyframe 只写 from，
+   终点交给元素自己的静态 transform——nth-child 交替歪斜才不被动画覆盖）。
+   胶带（.note::before）延迟 200ms scaleY 压上——压上的瞬间音效「啵」（ErrorCardList 里触发）。
+   多张便签用 --note-delay（80ms/张）错峰落下。 */
+.note-enter-active {
+  animation: note-drop 350ms var(--ease-pop) both;
+  animation-delay: var(--note-delay, 0ms);
+}
+.note-enter-active::before {
+  transform-origin: 50% 0;
+  animation: tape-press 150ms var(--ease-paper) both;
+  animation-delay: calc(200ms + var(--note-delay, 0ms));
+}
+@keyframes note-drop {
+  from {
+    opacity: 0;
+    transform: rotate(-3.4deg) translateY(-14px) scale(1.04);
+  }
+}
+@keyframes tape-press {
+  from {
+    opacity: 0;
+    transform: rotate(-3deg) scaleY(0);
+  }
+}
+
+/* ── 低频：舞台场景背景切换（StageView 的 Transition name="stagefade"） ──
+   交叉淡化 400ms：新旧两层背景都绝对定位，同时在场各自 fade。 */
+.stagefade-enter-active,
+.stagefade-leave-active {
+  transition: opacity var(--dur-stage) ease;
+}
+.stagefade-enter-from,
+.stagefade-leave-to {
+  opacity: 0;
+}
+
+/* ── 动效敏感用户：一切降为纯 fade / 无动画（Q13 全局降级） ──
+   音效不在此列——声音不是 motion，开关在 ⚙︎ 里另管。 */
+@media (prefers-reduced-motion: reduce) {
+  .msg-enter-active,
+  .paper-enter-active,
+  .paper-leave-active,
+  .stagefade-enter-active,
+  .stagefade-leave-active {
+    transition: opacity 150ms ease;
+  }
+  .msg-enter-from,
+  .paper-enter-from {
+    transform: none;
+  }
+  .stagger-in {
+    animation: none;
+  }
+  .note-enter-active {
+    animation: note-fade 150ms ease both;
+    animation-delay: 0ms;
+  }
+  .note-enter-active::before {
+    animation: none;
+  }
+}
+@keyframes note-fade {
+  from {
+    opacity: 0;
+  }
+}

@@ -104,27 +104,32 @@ async function openWeakness() {
         @update-hsk="setHskLevel"
       />
 
-      <!-- 选择面板 / 弱点面板 / 消息区 三选一（两个面板互斥，都关着才显示对话） -->
-      <ScriptPicker
-        v-if="pickerOpen"
-        :scripts="scripts"
-        :loading="scriptsLoading"
-        :error="scriptsError"
-        @select="onSelect"
-        @cancel="pickerOpen = false"
-      />
-      <WeaknessPanel
-        v-else-if="weaknessOpen"
-        :rows="weaknessRows"
-        :loading="weaknessLoading"
-        :error="weaknessError"
-        @close="weaknessOpen = false"
-      />
-      <MessageList v-else :messages="messages" :errors-by-index="errorsByIndex">
-        <template #empty>
-          跟小梅说点什么吧，比如「你好，我想练习中文」——或点右上角「选择场景」开始引导练习。
-        </template>
-      </MessageList>
+      <!-- 选择面板 / 弱点面板 / 消息区 三选一（两个面板互斥，都关着才显示对话）。
+           面板切换纸片滑入（design §10：Transition name="paper" mode=out-in——旧纸抽走、新纸落下）。 -->
+      <Transition name="paper" mode="out-in">
+        <ScriptPicker
+          v-if="pickerOpen"
+          key="picker"
+          :scripts="scripts"
+          :loading="scriptsLoading"
+          :error="scriptsError"
+          @select="onSelect"
+          @cancel="pickerOpen = false"
+        />
+        <WeaknessPanel
+          v-else-if="weaknessOpen"
+          key="weakness"
+          :rows="weaknessRows"
+          :loading="weaknessLoading"
+          :error="weaknessError"
+          @close="weaknessOpen = false"
+        />
+        <MessageList v-else key="messages" :messages="messages" :errors-by-index="errorsByIndex">
+          <template #empty>
+            跟小梅说点什么吧，比如「你好，我想练习中文」——或点右上角「选择场景」开始引导练习。
+          </template>
+        </MessageList>
+      </Transition>
 
       <!-- 对话错误横幅：SSE 中途出错 / 请求失败时显示；发起下一轮会自动清掉（runStream 里重置）
            M4.4 Step 3：裸红 Tailwind 类换 --warn tokens 便签风（全局最后一处裸色值） -->

@@ -1,42 +1,7 @@
-/* TailwindCSS v4 + daisyUI v5：一行 import + 一行 plugin 即可，无需 tailwind.config.js */
+/* TailwindCSS v4：一行 import，无需 tailwind.config.js。
+   M4.4 Step 5（Q12）：daisyUI 彻底退役——组件全部自绘（components/base/），
+   颜色/圆角/阴影唯一来源是 styles/tokens.css，动效在 styles/motion.css。 */
 @import "tailwindcss";
-@plugin "daisyui";
-
-/* M4.4「kissaten」主题：daisyUI 降级为行为底座，颜色/圆角全部引用 tokens.css 的变量
-   （行为组件 btn/badge/toggle… 自动跟色）。深色模式 V1 不做（Q10），tokens 留了缝。 */
-@plugin "daisyui/theme" {
-  name: "kissaten";
-  default: true;
-  color-scheme: light;
-  --color-base-100: var(--paper);
-  --color-base-200: var(--paper-deep);
-  --color-base-300: #e7decf;
-  --color-base-content: var(--ink);
-  --color-primary: var(--matcha);
-  --color-primary-content: #fffdf8;
-  --color-secondary: var(--brick);
-  --color-secondary-content: #fffdf8;
-  --color-accent: var(--honey);
-  --color-accent-content: var(--ink);
-  --color-neutral: var(--ink);
-  --color-neutral-content: var(--paper);
-  --color-info: #6b8cae;
-  --color-info-content: #fffdf8;
-  --color-success: var(--ok);
-  --color-success-content: #fffdf8;
-  --color-warning: var(--honey);
-  --color-warning-content: var(--ink);
-  --color-error: var(--warn);
-  --color-error-content: #fffdf8;
-  --radius-selector: 1rem;
-  --radius-field: 0.75rem; /* ≈ --radius-btn */
-  --radius-box: 1rem; /* ≈ --radius-card */
-  --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --border: 1.5px;
-  --depth: 0;
-  --noise: 0;
-}
 
 html,
 body,
@@ -44,9 +9,32 @@ body,
   height: 100%;
 }
 
-/* 按钮文字用手写体（Q6：台词/标题/场景名/按钮文字 = 手写层） */
-.btn {
-  font-family: var(--font-hand);
+/* 语义字色工具类：原 daisyUI 的 text-error / text-success 的 tokens 版 */
+.text-warn {
+  color: var(--warn);
+}
+.text-ok {
+  color: var(--ok);
+}
+
+/* 行内小图标按钮（🔊/⏹）：气泡与纠错卡共用——无底无边，hover 时现身 */
+.icon-btn {
+  border: none;
+  background: transparent;
+  padding: 0 4px;
+  border-radius: 8px;
+  font: inherit;
+  line-height: inherit;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.6;
+  transition:
+    opacity var(--dur-quick, 150ms) ease,
+    background var(--dur-quick, 150ms) ease;
+}
+.icon-btn:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
 /* M4.4 Step 3：纸面板——聊天流 / 弱点面板 / 场景选择面板共用的绘本纸卡外壳
@@ -102,7 +90,7 @@ body,
   font-size: 1.1em;
 }
 .markdown-body a {
-  color: var(--color-primary, #570df8);
+  color: var(--matcha);
   text-decoration: underline;
 }
 .markdown-body strong {

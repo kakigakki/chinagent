@@ -22,6 +22,16 @@
 - [ ] WeaknessPanel / ScriptPicker / ChatInput 换 tokens。
 - [ ] 验证：build + 功能清单逐项手过（朗读/同步/拼音/纠错卡/进度/HSK/弱点）。
 
+## Step 5：组件自绘 + 删 daisyUI（design §9）
+- [ ] BaseDots / BaseButton / BaseBadge 重做；select/popover 菜单/toggle 化妆；kissaten 块清理；
+      `npm uninstall daisyui`；类名残留全局扫描清零。
+- [ ] 验证：build + 键盘操作 select/菜单/开关。
+
+## Step 6：动效 + 音效（design §10/§11）
+- [ ] motion.css + 气泡/面板/便签/舞台过渡接线（TransitionGroup）。
+- [ ] sfx.ts 三音色 + prefs.sfxOn + ⚙︎ 开关 + 三个触发点接线。
+- [ ] 验证：build；reduced-motion 降级路径 review。
+
 ## Step 4：收尾
 - [ ] pytest 全绿（应零变化）；diff 确认后端零触碰。
 - [ ] 移动端窗口宽度目检不破版。

@@ -14,6 +14,9 @@ import { detectErrors } from '@/api/errorApi'
 import { useAudio } from '@/composables/useAudio'
 import { getHskLevel, setHskLevel as persistHskLevel } from '@/lib/hskLevel'
 import { autoRead } from '@/lib/prefs'
+// M4.4 音效（design §11）：beat 通过「叮」/ 场景开场「唰」。纯附加的出声副作用——
+// 不改本文件既有的任何状态语义（sfxOn 关 / autoplay 拦截时 sfx 内部静默跳过）。
+import { ding, page } from '@/lib/sfx'
 import type { ChatMessage, ErrorRecord } from '@/types'
 
 // [DONE] 之后等 TTS 的保险丝：超过这个时长音频还没响，就先把文字亮出来
@@ -155,7 +158,10 @@ export function useChat() {
         if (errors.length) errorsByIndex.value[userIdx] = errors
         // 只认明确的 true（null = 无场景没判定）。不 clamp：指针越过最后一个节点
         // 就是「收尾模式」，语义由后端处理。响应回来时若已退出场景（beatIndex 变 null）则不动。
-        if (beatCompleted === true && beatIndex.value !== null) beatIndex.value += 1
+        if (beatCompleted === true && beatIndex.value !== null) {
+          beatIndex.value += 1
+          ding() // 「叮～」：一个 beat 通过的小庆祝（音效关/autoplay 拦截时静默）
+        }
       })
       .catch(() => {
         /* 识别失败不影响对话，静默忽略 */
@@ -171,6 +177,7 @@ export function useChat() {
     if (isLoading.value) return
     scriptId.value = id
     beatIndex.value = 0 // M3.1：从第 1 个节点（下标 0）开始
+    page() // 「唰」：翻开新场景的一页（点击触发的用户手势里——AudioContext 正好能唤醒）
     // 清场即 reveal 的等价操作：messages 整个清空，藏着的气泡（连同在途的 TTS 等待）
     // 一并消失，没有「文字被扣着」的残留。stopAudio 把 speaking 置空——旧场景在途的
     // TTS fetch 回来后会发现自己被顶掉（speaking !== 自己），放弃播放，不会串到新场景出声。

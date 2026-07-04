@@ -2,13 +2,14 @@
 // 弱点面板（M3 FR11）：按 SRS 掌握度分组展示用户的错误点，让他"看见小梅记得什么"。
 // 分组顺序：待复习 → 巩固中 → 已掌握；同组内按犯错次数降序（错得最多的最靠前）。
 import { computed } from 'vue'
+import BaseBadge from '@/components/base/BaseBadge.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import {
-  ERROR_TYPE_BADGE,
   ERROR_TYPE_LABELS,
-  MASTERY_BADGE,
+  ERROR_TYPE_TONE,
   MASTERY_LABELS,
   MASTERY_ORDER,
+  MASTERY_TONE,
 } from '@/constants/errorTypes'
 import type { MasteryState, StoredErrorOut } from '@/types'
 
@@ -48,37 +49,36 @@ function masteryLabel(state: MasteryState): string {
     </div>
 
     <p v-if="loading" class="opacity-60">加载中…</p>
-    <p v-else-if="error" class="text-error">加载失败：{{ error }}（后端起了吗？）</p>
+    <p v-else-if="error" class="text-warn">加载失败：{{ error }}（后端起了吗？）</p>
 
     <!-- 空状态：还没有任何错误记录 -->
     <p v-else-if="rows.length === 0" class="py-8 text-center text-sm opacity-60">
       还没有记录——跟小梅多聊几句，她会悄悄记下你的薄弱点，并在之后的对话里帮你巩固。
     </p>
 
-    <!-- 按掌握度分组 -->
+    <!-- 按掌握度分组（行入场 stagger：全局连续行号，30ms/行——纸片鱼贯落下） -->
     <div v-for="group in grouped" :key="group.state" class="mb-4">
       <h3 class="mb-2 flex items-center gap-2 text-sm font-bold opacity-70">
-        <span class="badge badge-sm" :class="MASTERY_BADGE[group.state]">
-          {{ masteryLabel(group.state) }}
-        </span>
+        <BaseBadge :tone="MASTERY_TONE[group.state]">{{ masteryLabel(group.state) }}</BaseBadge>
         <span class="opacity-60">{{ group.items.length }} 个</span>
       </h3>
 
       <div class="grid gap-2">
         <div
-          v-for="row in group.items"
+          v-for="(row, ri) in group.items"
           :key="`${row.type}|${row.correction}`"
-          class="weakness-row flex flex-wrap items-center gap-2 p-3 text-sm"
+          class="weakness-row stagger-in flex flex-wrap items-center gap-2 p-3 text-sm"
+          :style="{ '--stagger-i': ri }"
         >
-          <span class="badge badge-sm" :class="ERROR_TYPE_BADGE[row.type] ?? 'badge-neutral'">
+          <BaseBadge :tone="ERROR_TYPE_TONE[row.type] ?? 'ghost'">
             {{ ERROR_TYPE_LABELS[row.type] ?? row.type }}
-          </span>
+          </BaseBadge>
           <span>
-            <span class="text-error/80 line-through">{{ row.original }}</span>
+            <span class="text-warn/80 line-through">{{ row.original }}</span>
             <span class="mx-1">→</span>
-            <span class="text-success font-semibold">{{ row.correction }}</span>
+            <span class="text-ok font-semibold">{{ row.correction }}</span>
           </span>
-          <span class="badge badge-ghost badge-sm">×{{ row.occurrence_count }} 次</span>
+          <BaseBadge tone="ghost">×{{ row.occurrence_count }} 次</BaseBadge>
           <span class="ml-auto text-xs opacity-60">复习：{{ relativeReview(row.next_review_at) }}</span>
         </div>
       </div>

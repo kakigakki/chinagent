@@ -1,14 +1,13 @@
 <script setup lang="ts">
-// 基础卡片：薄封装 daisyUI 的 .card。clickable 时加 hover/指针样式，
+// 基础卡片（M4.4 Step 5 起全自绘，daisyUI .card 退役）：clickable 时加 hover/指针样式，
 // 点击事件靠原生 click 透传（根元素是 div）。
-// M4.4 Step 3：外壳走 tokens——纸白底 + 手绘描边 + 绘本圆角 + 软影（结构与行为不动）。
-// hover 底色改在 scoped CSS 里做（Tailwind 工具类会被 scoped 的 background 声明压住）。
+// 外壳走 tokens——纸白底 + 手绘描边 + 绘本圆角 + 软影。
 defineProps<{ clickable?: boolean }>()
 </script>
 
 <template>
   <div
-    class="paper-card card p-3"
+    class="paper-card p-3"
     :class="clickable ? 'paper-card--clickable cursor-pointer transition-colors' : ''"
   >
     <slot />

@@ -28,7 +28,7 @@ const grouped = computed(() => {
     </div>
 
     <p v-if="loading" class="opacity-60">加载中…</p>
-    <p v-else-if="error" class="text-error">加载脚本失败：{{ error }}（后端起了吗？）</p>
+    <p v-else-if="error" class="text-warn">加载脚本失败：{{ error }}（后端起了吗？）</p>
 
     <div v-for="(items, cat) in grouped" :key="cat" class="mb-4">
       <h3 class="mb-2 text-sm font-bold opacity-70">
