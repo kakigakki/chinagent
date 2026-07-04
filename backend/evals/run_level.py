@@ -8,14 +8,20 @@
     - 平均句长 ≤ 14 字（约束说 ≤10，同样留缓冲：标点/语气词的边界数不清）
     - 零拉丁字母连串（City Pop / OST / lo-fi 一网打尽；单个字母如"A"不算）
     - 零片假名（カタカナ外来语）
+  HSK 3~4（中级档）：
+    - 总长 25~160 字（太短=被当初学者敷衍；太长=没在控制难度）
+    - **小句**均长 ≤ 15 字（按逗号/顿号再切分——中文靠逗号串短小句，按句号算会把
+      「喜欢呀，我每天都喝，哈哈」冤枉成 30 字长句；中级学习者的负担在小句复杂度）
   HSK 5~6（高级档）：
     - 总长 ≥ 40 字（刻意简化/敷衍的检测；上不封顶）
+  全档位通用：**任何假名（平假名/片假名）= 违规**——07-04 产品决策：对话只有中文，
+  一个日语词都不掺（日语解释是纠错卡的事；翻译功能将来另做）。
 
 注意这只是"机检可查的合规底线"，不是对话质量评估——自然度/人设一致性要靠
 LLM-judge（评估二期，规约在 M5 开工前建设）。
 
 用法：cd backend && PYTHONPATH=. uv run python evals/run_level.py [--model gpt-5.4-mini]
-成本：默认 6 问 × 2 档 = 12 次对话调用（mini 约 $0.03）。
+成本：默认 6 问 × 4 档 = 24 次对话调用（mini 约 $0.06）。
 """
 
 import argparse
@@ -39,17 +45,23 @@ QUESTIONS = [
 ]
 
 _LATIN_RUN = re.compile(r"[A-Za-z]{2,}")  # 两个以上连续拉丁字母 = 外来语/英文词
-_KATAKANA = re.compile(r"[゠-ヿ]")  # 片假名
+_KANA = re.compile(r"[぀-ヿ]")  # 平假名+片假名：对话里出现任何日语 = 违规（07-04 产品决策）
 _SENT_SPLIT = re.compile(r"[。！？!?\n]+")  # 句子边界（换行也算：模型爱用换行分段）
+_CLAUSE_SPLIT = re.compile(r"[。！？!?\n，、；：,]+")  # 小句边界（中级档用：逗号也切）
 
 
 def _sentences(text: str) -> list[str]:
     return [s.strip() for s in _SENT_SPLIT.split(text) if s.strip()]
 
 
+def _kana_problem(reply: str) -> list[str]:
+    """全档位通用：对话只有中文，任何假名都算违规。"""
+    return ["含日语假名（对话不掺日语）"] if _KANA.search(reply) else []
+
+
 def check_beginner(reply: str) -> list[str]:
     """HSK1~2 档的合规检查，返回违规项列表（空 = 合规）。"""
-    problems = []
+    problems = _kana_problem(reply)
     sents = _sentences(reply)
     if len(sents) > 3:
         problems.append(f"句数 {len(sents)} > 3")
@@ -59,14 +71,30 @@ def check_beginner(reply: str) -> list[str]:
             problems.append(f"平均句长 {avg:.0f} > 14 字")
     if m := _LATIN_RUN.search(reply):
         problems.append(f"含拉丁字母词「{m.group()}」")
-    if _KATAKANA.search(reply):
-        problems.append("含片假名外来语")
+    return problems
+
+
+def check_intermediate(reply: str) -> list[str]:
+    """HSK3~4 档：处在"不敷衍、不放飞"的中间带。上下限都比初/高级档宽。"""
+    problems = _kana_problem(reply)
+    if len(reply) < 25:
+        problems.append(f"总长 {len(reply)} < 25 字（疑似被当成初学者敷衍）")
+    if len(reply) > 160:
+        problems.append(f"总长 {len(reply)} > 160 字（没在控制难度）")
+    clauses = [c.strip() for c in _CLAUSE_SPLIT.split(reply) if c.strip()]
+    if clauses:
+        avg = sum(len(c) for c in clauses) / len(clauses)
+        if avg > 15:
+            problems.append(f"小句均长 {avg:.0f} > 15 字")
     return problems
 
 
 def check_advanced(reply: str) -> list[str]:
-    """HSK5~6 档：不许敷衍/过度简化。"""
-    return [f"总长 {len(reply)} < 40 字（疑似刻意简化）"] if len(reply) < 40 else []
+    """HSK5~6 档：不许敷衍/过度简化；同样不掺日语。"""
+    problems = _kana_problem(reply)
+    if len(reply) < 40:
+        problems.append(f"总长 {len(reply)} < 40 字（疑似刻意简化）")
+    return problems
 
 
 def main() -> None:
@@ -77,7 +105,12 @@ def main() -> None:
         settings.chinagent_model = args.model
     print(f"model = {settings.model}\n")
 
-    bands = [(1, check_beginner, "初级"), (6, check_advanced, "高级")]
+    bands = [
+        (1, check_beginner, "初级"),
+        (3, check_intermediate, "中级"),
+        (4, check_intermediate, "中级"),
+        (6, check_advanced, "高级"),
+    ]
     results, failed = [], 0
     for level, checker, label in bands:
         system = TUTOR_SYSTEM_PROMPT + build_level_section(level)
