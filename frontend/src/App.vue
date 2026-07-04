@@ -7,6 +7,7 @@ import ChatInput from '@/components/chat/ChatInput.vue'
 import MessageList from '@/components/chat/MessageList.vue'
 import WeaknessPanel from '@/components/error/WeaknessPanel.vue'
 import ScriptPicker from '@/components/script/ScriptPicker.vue'
+import StageView from '@/components/stage/StageView.vue'
 import { useChat } from '@/composables/useChat'
 import { useScripts } from '@/composables/useScripts'
 import type { Script, StoredErrorOut } from '@/types'
@@ -79,53 +80,66 @@ async function openWeakness() {
 </script>
 
 <template>
-  <div class="mx-auto flex h-screen max-w-2xl flex-col gap-3 p-4">
-    <ChatHeader
-      :active-script="activeScript"
-      :loading="isLoading"
-      :beat-index="beatIndex"
-      :hsk-level="hskLevel"
-      @open-picker="openPicker"
-      @exit-script="onExit"
-      @open-weakness="openWeakness"
-      @update-hsk="setHskLevel"
-    />
-
-    <!-- 选择面板 / 弱点面板 / 消息区 三选一（两个面板互斥，都关着才显示对话） -->
-    <ScriptPicker
-      v-if="pickerOpen"
-      :scripts="scripts"
-      :loading="scriptsLoading"
-      :error="scriptsError"
-      @select="onSelect"
-      @cancel="pickerOpen = false"
-    />
-    <WeaknessPanel
-      v-else-if="weaknessOpen"
-      :rows="weaknessRows"
-      :loading="weaknessLoading"
-      :error="weaknessError"
-      @close="weaknessOpen = false"
-    />
-    <MessageList v-else :messages="messages" :errors-by-index="errorsByIndex">
-      <template #empty>
-        跟小梅说点什么吧，比如「你好，我想练习中文」——或点右上角「选择场景」开始引导练习。
-      </template>
-    </MessageList>
-
-    <!-- 对话错误横幅：SSE 中途出错 / 请求失败时显示；发起下一轮会自动清掉（runStream 里重置） -->
-    <div
-      v-if="error"
-      class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700"
-    >
-      ⚠️ {{ error }}
+  <!-- M4.4 布局两档（design §5）：<lg 竖排（舞台在上，可折叠）；≥lg 左右分栏（左舞台 ~42%） -->
+  <div class="mx-auto flex h-screen max-w-6xl flex-col gap-3 p-4 lg:flex-row">
+    <!-- 舞台：小梅的第一现场。状态机/字幕/场景徽章全在组件内部消费既有状态 -->
+    <div class="shrink-0 lg:w-[42%]">
+      <StageView
+        :messages="messages"
+        :is-loading="isLoading"
+        :active-script="activeScript"
+        :beat-index="beatIndex"
+      />
     </div>
 
-    <ChatInput
-      v-model="input"
-      :disabled="isLoading || pickerOpen || weaknessOpen"
-      :loading="isLoading"
-      @send="send"
-    />
+    <!-- 右列（移动端 = 舞台下方）：顶部栏 + 内容区 + 错误横幅 + 输入框 -->
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+      <ChatHeader
+        :active-script="activeScript"
+        :loading="isLoading"
+        :hsk-level="hskLevel"
+        @open-picker="openPicker"
+        @exit-script="onExit"
+        @open-weakness="openWeakness"
+        @update-hsk="setHskLevel"
+      />
+
+      <!-- 选择面板 / 弱点面板 / 消息区 三选一（两个面板互斥，都关着才显示对话） -->
+      <ScriptPicker
+        v-if="pickerOpen"
+        :scripts="scripts"
+        :loading="scriptsLoading"
+        :error="scriptsError"
+        @select="onSelect"
+        @cancel="pickerOpen = false"
+      />
+      <WeaknessPanel
+        v-else-if="weaknessOpen"
+        :rows="weaknessRows"
+        :loading="weaknessLoading"
+        :error="weaknessError"
+        @close="weaknessOpen = false"
+      />
+      <MessageList v-else :messages="messages" :errors-by-index="errorsByIndex">
+        <template #empty>
+          跟小梅说点什么吧，比如「你好，我想练习中文」——或点右上角「选择场景」开始引导练习。
+        </template>
+      </MessageList>
+
+      <!-- 对话错误横幅：SSE 中途出错 / 请求失败时显示；发起下一轮会自动清掉（runStream 里重置） -->
+      <div
+        v-if="error"
+        class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700"
+      >
+        ⚠️ {{ error }}
+      </div>
+
+      <ChatInput
+        v-model="input"
+        :disabled="isLoading || pickerOpen || weaknessOpen"
+        :loading="isLoading"
+        @send="send"
+      />
+    </div>
   </div>
 </template>

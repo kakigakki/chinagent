@@ -2,10 +2,51 @@
 @import "tailwindcss";
 @plugin "daisyui";
 
+/* M4.4「kissaten」主题：daisyUI 降级为行为底座，颜色/圆角全部引用 tokens.css 的变量
+   （行为组件 btn/badge/toggle… 自动跟色）。深色模式 V1 不做（Q10），tokens 留了缝。 */
+@plugin "daisyui/theme" {
+  name: "kissaten";
+  default: true;
+  color-scheme: light;
+  --color-base-100: var(--paper);
+  --color-base-200: var(--paper-deep);
+  --color-base-300: #e7decf;
+  --color-base-content: var(--ink);
+  --color-primary: var(--matcha);
+  --color-primary-content: #fffdf8;
+  --color-secondary: var(--brick);
+  --color-secondary-content: #fffdf8;
+  --color-accent: var(--honey);
+  --color-accent-content: var(--ink);
+  --color-neutral: var(--ink);
+  --color-neutral-content: var(--paper);
+  --color-info: #6b8cae;
+  --color-info-content: #fffdf8;
+  --color-success: var(--ok);
+  --color-success-content: #fffdf8;
+  --color-warning: var(--honey);
+  --color-warning-content: var(--ink);
+  --color-error: var(--warn);
+  --color-error-content: #fffdf8;
+  --radius-selector: 1rem;
+  --radius-field: 0.75rem; /* ≈ --radius-btn */
+  --radius-box: 1rem; /* ≈ --radius-card */
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1.5px;
+  --depth: 0;
+  --noise: 0;
+}
+
 html,
 body,
 #app {
   height: 100%;
+}
+
+/* 按钮文字用手写体（Q6：台词/标题/场景名/按钮文字 = 手写层） */
+.btn {
+  font-family: var(--font-hand);
 }
 
 /* AI 气泡里 markdown 渲染内容的排版。

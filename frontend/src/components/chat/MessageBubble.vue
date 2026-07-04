@@ -39,8 +39,9 @@ function toggleSpeak() {
     <div v-if="isUser" class="chat-bubble chat-bubble-primary whitespace-pre-wrap">
       {{ message.content }}
     </div>
-    <!-- AI：markdown 渲染后的 HTML（markdown-it 已转义原始 HTML，安全）；拼音模式下换注音 -->
-    <div v-else class="chat-bubble">
+    <!-- AI：markdown 渲染后的 HTML（markdown-it 已转义原始 HTML，安全）；拼音模式下换注音。
+         M4.4：小梅的台词用手写体（font-hand），与舞台字幕同一层视觉；结构重做留给 Step 3 -->
+    <div v-else class="chat-bubble font-hand">
       <!-- 音声同步显示：藏着的消息只给"正在说话"三点动画，正文和 🔊 都不渲染 -->
       <span v-if="message.hidden" class="loading loading-dots loading-sm opacity-70" />
       <template v-else-if="message.content">

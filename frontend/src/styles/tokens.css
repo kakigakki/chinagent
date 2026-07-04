@@ -1,0 +1,45 @@
+/* M4.4 Design Tokens：喫茶店中文教室的唯一视觉词汇表。
+   颜色 / 圆角 / 阴影 / 字体一律从这里引用——组件里不许再出现裸色值。
+   （daisyUI 的 kissaten 主题也引用这些变量，见 style.css） */
+:root {
+  /* ── 纸与墨（喫茶店的下午） ─────────────────────── */
+  --paper: #faf6ef; /* 页面底：奶油纸 */
+  --paper-deep: #f1eadf; /* 面板/卡片底：深一度的纸 */
+  --ink: #3f3a33; /* 正文墨色（暖棕灰，不用纯黑） */
+  --ink-soft: #7a7268; /* 次要文字 */
+
+  /* ── 主色与点缀 ────────────────────────────────── */
+  --matcha: #4a7a63; /* 主色：抹茶墨绿（按钮/链接/进度） */
+  --brick: #c96f4a; /* 点缀：砖红（小梅的角色色，V1 与全局点缀合一） */
+  --honey: #e5b84b; /* 强调：蜂蜜黄（徽章/星标） */
+
+  /* ── 语义色（都往柔和调） ──────────────────────── */
+  --ok: #5b8c5a;
+  --warn: #c0564a;
+
+  /* ── 形状与影 ─────────────────────────────────── */
+  --radius-card: 16px;
+  --radius-bubble: 18px;
+  --radius-btn: 12px;
+  --shadow-soft: 0 2px 8px rgba(63, 58, 51, 0.1);
+  --border-sketch: 1.5px solid rgba(63, 58, 51, 0.14); /* 手绘感描边 */
+
+  /* ── 角色点缀色（多角色伏笔：换角色 = 只换这一个变量） ── */
+  --chara-accent: var(--brick);
+
+  /* ── 字体双层（Q6）：手写体只给台词/标题/按钮，正文/释义走系统栈 ── */
+  --font-hand: 'LXGW WenKai', 'Hiragino Mincho ProN', serif;
+}
+
+/* 页面底：奶油纸 + 极淡噪点纹理（SVG feTurbulence data-uri，~3% 透明度）——绘本纸感的点睛。
+   噪点颜色 = --ink（63,58,51 → 0.247/0.227/0.2），透明度由 feColorMatrix 的 alpha 行压到 0.04 以下。 */
+body {
+  background-color: var(--paper);
+  color: var(--ink);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.247 0 0 0 0 0.227 0 0 0 0 0.2 0 0 0 0.04 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* 手写体工具类：小梅台词（舞台字幕/她的气泡）、页面标题、场景名、按钮文字专用 */
+.font-hand {
+  font-family: var(--font-hand);
+}

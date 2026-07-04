@@ -14,7 +14,7 @@ chinagent/
    前端 fetch 流式读取后端的 SSE，逐字渲染（打字机效果）
 ```
 
-## 当前进度：M0~M4 + M3.1 + M3.5 完成；下一步 M4.5 生词本（复用 SRS）或 M5 自定义脚本
+## 当前进度：M0~M4 + M3.1 + M3.5 完成；进行中 M4.4 卡通重设计 → 之后 M4.5 生词本
 
 已覆盖的 AI 应用工程技能：**调 LLM、流式输出（SSE）、prompt engineering 实战迭代、
 structured output / tool use、模型分工与参数调优、数据建模与按用户持久化、
