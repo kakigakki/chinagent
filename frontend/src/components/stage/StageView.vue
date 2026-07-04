@@ -16,6 +16,7 @@ import BaseBadge from '@/components/base/BaseBadge.vue'
 import BaseDots from '@/components/base/BaseDots.vue'
 import { useAudio } from '@/composables/useAudio'
 import { t } from '@/lib/i18n'
+import { dispTitle } from '@/lib/scriptDisplay'
 import type { ChatMessage, Script } from '@/types'
 
 const props = defineProps<{
@@ -181,7 +182,7 @@ function toggleCollapsed() {
           v-if="activeScript"
           class="scene-badge font-hand rounded-full bg-[rgba(250,246,239,0.9)] px-3 py-1 text-sm text-[var(--ink)] shadow-[var(--shadow-soft)]"
         >
-          {{ activeScript.title }}
+          {{ dispTitle(activeScript) }}
           <BaseBadge v-if="progressText" tone="brick" class="ml-1 align-middle">
             {{ progressText }}
           </BaseBadge>

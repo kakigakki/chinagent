@@ -6,6 +6,7 @@ import BaseBadge from '@/components/base/BaseBadge.vue'
 import BaseCard from '@/components/base/BaseCard.vue'
 import { CATEGORY_EMOJI } from '@/constants/categories'
 import { t } from '@/lib/i18n'
+import { dispGoal, dispRoles, dispTitle } from '@/lib/scriptDisplay'
 import type { Script } from '@/types'
 
 // timesCompleted：该脚本通关过几次（0 / undefined = 没通关过）。>0 显示「已通关 ✓」徽章。
@@ -29,7 +30,7 @@ const isCustom = computed(
       <div class="min-w-0 flex-1">
         <div class="flex items-center justify-between gap-2">
           <span class="font-hand text-base font-semibold">
-            {{ script.title }}
+            {{ dispTitle(script) }}
             <!-- 通关过：标题后跟一个「已通关 ✓」小徽章（重玩不禁用） -->
             <span
               v-if="cleared"
@@ -53,8 +54,8 @@ const isCustom = computed(
             </button>
           </div>
         </div>
-        <p class="mt-1 text-sm opacity-70">{{ script.goal }}</p>
-        <p class="mt-1 text-xs opacity-50">{{ script.roles }}</p>
+        <p class="mt-1 text-sm opacity-70">{{ dispGoal(script) }}</p>
+        <p class="mt-1 text-xs opacity-50">{{ dispRoles(script) }}</p>
       </div>
     </div>
   </BaseCard>

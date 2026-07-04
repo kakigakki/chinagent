@@ -46,8 +46,17 @@ def build_custom_script_prompt(description: str, hsk_level: int) -> str:
     - intent：这一步要把对话推进到什么程度（如「提出改约」）。
     - ai_prompt：AI 这一步大致要说 / 问什么（是**方向**，不是逐字台词）。
     - expect：期待用户产出什么。
+    - intent_ja：intent 的**日语**版（自然、面向日本学习者，如「予定変更を申し出る」）。
 - branches：自适应分支说明——用户卡住怎么降档、答得好怎么进阶（一两句）。
 - success：完成标志（一句话）。
+
+【日语显示字段（面向日本用户，务必填）】本 App 面向日本用户，界面上给用户看的场景文字要日语。
+请**额外产出**下列字段的自然日语（不是机翻腔；中文字段照旧填，用来驱动 AI 扮演）：
+- title_ja：title 的日语（如「大家さんと家賃の交渉」）。
+- goal_ja：goal 的日语。
+- roles_ja：roles 的日语（如「AI = 中国人の友だち；ユーザー = 友だち」）。
+- goals_ja：goals 每一项的日语，**与 goals 同序同长**（一一对应）。
+- 每个 beat 的 intent_ja（见上）。
 
 粒度参考（对齐内置脚本的写法，别写太笼统也别写成逐字台词）：
 - goal：「和朋友商量周末一起做什么」

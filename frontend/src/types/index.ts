@@ -26,6 +26,7 @@ export interface Beat {
   intent: string
   ai_prompt: string
   expect: string
+  intent_ja?: string // 场景日语化：intent 的日语版（草稿预览显示用），缺则回退中文
 }
 
 // ── 错误识别（M2，对应后端 errors.py）────────────────────────────
@@ -115,4 +116,9 @@ export interface Script {
   branches: string
   success: string
   adapt_rules: string | null
+  // 场景日语化：用户可见字段的日语版（跟随 UI 语言显示，缺则回退中文）。LLM 侧不用这些。
+  title_ja?: string
+  goal_ja?: string
+  roles_ja?: string
+  goals_ja?: string[]
 }

@@ -22,6 +22,7 @@ import { useChat } from '@/composables/useChat'
 import { useScripts } from '@/composables/useScripts'
 import { deleteScript, fetchCompletions, saveScript } from '@/api/scriptApi'
 import { debugEnabled } from '@/lib/debug'
+import { dispGoals, dispTitle } from '@/lib/scriptDisplay'
 import { t } from '@/lib/i18n'
 import { ding, fanfare, page, paper } from '@/lib/sfx'
 import type { CharaState } from '@/characters'
@@ -100,9 +101,9 @@ function openPicker() {
 }
 function onSelect(id: string) {
   pickerOpen.value = false
-  // 带上目标清单 + 标题给闯关层（任务清单 / 庆祝浮层用）。
+  // 带上**本地化后**的目标清单 + 标题给闯关层（任务清单 / 庆祝浮层用）——按当前语言取 _ja/中文。
   const s = scripts.value.find((x) => x.id === id)
-  startScript(id, s?.goals ?? [], s?.title ?? '')
+  startScript(id, s ? dispGoals(s) : [], s ? dispTitle(s) : '')
 }
 function onExit() {
   exitScript()
@@ -128,7 +129,7 @@ async function onSaveScript(script: Script) {
     const saved = await saveScript(script)
     await reload() // 存后列表变了，load 的缓存守卫会拦，必须 reload
     pickerOpen.value = false
-    startScript(saved.id, saved.goals ?? [], saved.title)
+    startScript(saved.id, dispGoals(saved), dispTitle(saved))
   } catch (e) {
     // 失败时保持面板打开（ScriptPicker 内已有内联错误位；这里兜底打日志）。
     console.error('保存脚本失败', e)

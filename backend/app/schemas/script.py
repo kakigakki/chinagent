@@ -16,6 +16,8 @@ class Beat(BaseModel):
     intent: str  # 这一步要把对话推进到什么程度
     ai_prompt: str  # AI 这一步大致要说/问什么（方向，不是台词）
     expect: str  # 期待用户产出什么
+    # 场景日语化：intent 的日语版（仅前端草稿预览显示用；LLM 侧仍用中文 intent）。空 → 回退中文。
+    intent_ja: str = ""
 
 
 class Script(BaseModel):
@@ -36,6 +38,13 @@ class Script(BaseModel):
     branches: str  # 自适应分支说明
     success: str  # 完成标志
     adapt_rules: str | None = None  # 留空就用引擎里的通用规则 📘[手册:②⑩]
+    # ── 场景日语化（本任务新增）：用户可见字段的日语版。均可选、默认空 → 缺则前端回退中文。
+    # LLM 侧（build_script_system_prompt / detect / 目标判官）一律只用上面的中文字段，不碰这些。
+    # goals_ja 与 goals **同序同长**（第 i 项日语对应第 i 个中文目标）。
+    title_ja: str = ""
+    goal_ja: str = ""
+    roles_ja: str = ""
+    goals_ja: list[str] = Field(default_factory=list)
 
 
 class GenerateScriptRequest(BaseModel):

@@ -10,6 +10,7 @@ import BaseButton from '@/components/base/BaseButton.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import { generateScript } from '@/api/scriptApi'
 import { t } from '@/lib/i18n'
+import { dispGoal, dispIntent, dispRoles, dispTitle } from '@/lib/scriptDisplay'
 import type { Script } from '@/types'
 
 const props = defineProps<{
@@ -157,9 +158,9 @@ async function onSave() {
       <!-- 预览态（草稿已生成，只读展示 + 三个操作） -->
       <template v-else>
         <div class="draft-preview mb-3 rounded-[var(--radius-card)] p-3">
-          <p class="font-hand text-base font-semibold">{{ draft.title }}</p>
-          <p class="mt-1 text-sm opacity-70">🎯 {{ draft.goal }}</p>
-          <p class="mt-1 text-xs opacity-60">🎭 {{ draft.roles }}</p>
+          <p class="font-hand text-base font-semibold">{{ dispTitle(draft) }}</p>
+          <p class="mt-1 text-sm opacity-70">🎯 {{ dispGoal(draft) }}</p>
+          <p class="mt-1 text-xs opacity-60">🎭 {{ dispRoles(draft) }}</p>
 
           <template v-if="draft.target_points.length">
             <p class="mt-2 text-xs font-semibold opacity-70">{{ t('script.targetPoints') }}</p>
@@ -176,7 +177,7 @@ async function onSave() {
           <template v-if="draft.beats.length">
             <p class="mt-2 text-xs font-semibold opacity-70">{{ t('script.beats') }}</p>
             <ol class="mt-1 list-decimal space-y-[0.15rem] pl-5 text-xs opacity-70">
-              <li v-for="(b, i) in draft.beats" :key="i">{{ b.intent }}</li>
+              <li v-for="(b, i) in draft.beats" :key="i">{{ dispIntent(b) }}</li>
             </ol>
           </template>
 
