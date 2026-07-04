@@ -3,6 +3,7 @@
 from app.prompts.detect import ERROR_DETECT_PROMPT, build_detect_prompt
 from app.prompts.level import build_level_section
 from app.prompts.review import build_review_section
+from app.prompts.translate import SENTENCE_TRANSLATE_PROMPT, WORD_DEFINE_PROMPT
 from app.prompts.tutor import TUTOR_SYSTEM_PROMPT
 from app.prompts.vocab import VOCAB_FILL_PROMPT, build_suggest_prompt, build_vocab_section
 
@@ -15,4 +16,6 @@ __all__ = [
     "VOCAB_FILL_PROMPT",
     "build_suggest_prompt",
     "build_vocab_section",
+    "WORD_DEFINE_PROMPT",
+    "SENTENCE_TRANSLATE_PROMPT",
 ]

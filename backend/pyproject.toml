@@ -23,6 +23,7 @@ dependencies = [
     "langfuse>=4.9.0",
     "sqlmodel>=0.0.38",
     "pypinyin>=0.55.0",
+    "jieba>=0.42.1",
 ]
 
 # 这是一个「应用」而非要发布的「库」，所以不要让 uv 把项目本身当包来构建/安装，

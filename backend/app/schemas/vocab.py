@@ -45,10 +45,20 @@ class VocabOut(BaseModel):
 
 
 class AddVocabRequest(BaseModel):
-    """POST /vocab 的请求体：只要一个词，pinyin / meaning_ja 由后端补。"""
+    """POST /vocab 的请求体：一个词 + 来源，pinyin / meaning_ja 缺省由后端补。
+
+    M4.6 扩展：接对话点词查义（/define）来的词——那条词的 pinyin/meaning_ja 已在查义时
+    算过一次，随请求一起传进来，路由就**跳过 fill_word 的 LLM 调用**直接用（省一次 LLM）。
+    - source：clicked（对话点词）/ manual（手动）/ suggested（推荐后勾选），默认 manual。
+    - pinyin / meaning_ja：可选；两者都给才跳过 LLM，只给一个视为没给（走原补全逻辑）。
+    """
 
     # 1~20 字：太短没意义、太长多半不是"一个词"（防误用成整句）。
     word: str = Field(min_length=1, max_length=20)
+    source: VocabSource = "manual"  # 生词来源三态（VocabSource = Literal[...]）📘[手册:⑲]
+    # 点词来源会带上已算好的拼音/释义；手动加词不带（None）→ 路由走 fill_word 补。
+    pinyin: str | None = None
+    meaning_ja: str | None = None
 
 
 class SuggestRequest(BaseModel):

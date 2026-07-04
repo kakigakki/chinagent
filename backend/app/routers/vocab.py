@@ -48,23 +48,32 @@ def add_vocab(
     session: Session = Depends(get_session),
     user_id: str = Depends(get_user_id),
 ):
-    """手动加词：补拼音（零 LLM）+ 日语释义（LLM）→ 落库 → 返回这条生词。
+    """加词：拼音 + 日语释义 → 落库 → 返回这条生词。
 
-    补释义走一次 LLM，可能失败（超时/抽风）——单独 try/except，失败给 502 明确报错
-    （而不是 500 堆栈），前端可提示"稍后再试"。拼音是纯本地计算，不会因此失败。
+    两条路（M4.6）：
+    - 对话点词（source=clicked）：/define 已经算过 pinyin + meaning_ja，随请求带进来 →
+      **直接用，跳过 fill_word 的 LLM 调用**（省一次 LLM、也和查义弹层显示的释义一致）。
+    - 手动加词（缺 pinyin/meaning_ja）：拼音本地算，释义走一次 LLM（fill_word）。
+      这次 LLM 可能失败（超时/抽风）——单独 try/except，失败给 502 明确报错（而非 500 堆栈）。
     """
     word = req.word.strip()
-    pinyin = vocab.word_pinyin(word)  # 零 LLM，稳
-    try:
-        fill = vocab.fill_word(word)  # 一次 LLM 调用补日语释义
-    except Exception:
-        logger.exception("filling vocab meaning failed (word=%s)", word)
-        raise HTTPException(
-            status_code=http_status.HTTP_502_BAD_GATEWAY,
-            detail="意味の取得に失敗しました。しばらくしてからもう一度お試しください。",
-        ) from None
+    # 两者都给（点词来源）→ 直接用，一次 LLM 都不走；否则回退到"本地拼音 + LLM 补释义"。
+    if req.pinyin and req.meaning_ja:
+        pinyin = req.pinyin
+        meaning_ja = req.meaning_ja
+    else:
+        pinyin = vocab.word_pinyin(word)  # 零 LLM，稳
+        try:
+            fill = vocab.fill_word(word)  # 一次 LLM 调用补日语释义
+        except Exception:
+            logger.exception("filling vocab meaning failed (word=%s)", word)
+            raise HTTPException(
+                status_code=http_status.HTTP_502_BAD_GATEWAY,
+                detail="意味の取得に失敗しました。しばらくしてからもう一度お試しください。",
+            ) from None
+        meaning_ja = fill.meaning_ja
     # UPSERT：同词已存在则原样返回（不覆盖进度），否则用 srs.initial_state 定初始 SRS 后插入。
-    item = vocab_store.add_vocab(session, user_id, word, pinyin, fill.meaning_ja, source="manual")
+    item = vocab_store.add_vocab(session, user_id, word, pinyin, meaning_ja, source=req.source)
     return VocabOut.model_validate(item)
 
 

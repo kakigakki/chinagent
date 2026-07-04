@@ -108,6 +108,54 @@ def test_suggest_returns_candidates_without_persisting(client, engine, monkeypat
     assert rows == []
 
 
+# ── 3b. clicked 来源带 pinyin+meaning_ja → 跳过 LLM（M4.6）────────────
+def test_add_vocab_clicked_skips_llm(client, engine, monkeypatch):
+    """点词查义来的词带着已算好的 pinyin/meaning_ja → 直接落库，fill_word 零调用、source=clicked。"""
+    calls = {"n": 0}
+
+    def spy(word):
+        calls["n"] += 1
+        raise AssertionError("fill_word 不该被调用")
+
+    monkeypatch.setattr("app.routers.vocab.vocab.fill_word", spy)
+
+    res = client.post(
+        "/vocab",
+        json={
+            "word": "打招呼",
+            "source": "clicked",
+            "pinyin": "dǎ zhāo hu",
+            "meaning_ja": "挨拶する",
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["word"] == "打招呼"
+    assert body["pinyin"] == "dǎ zhāo hu"  # 用请求里带的，不重算
+    assert body["meaning_ja"] == "挨拶する"
+    assert body["source"] == "clicked"
+    assert calls["n"] == 0  # 关键：一次 LLM 都没走
+
+    with Session(engine) as session:
+        rows = list(session.exec(select(VocabItem)).all())
+    assert len(rows) == 1
+    assert rows[0].source == "clicked"
+
+
+def test_add_vocab_clicked_missing_meaning_falls_back_to_llm(client, engine, monkeypatch):
+    """只给 pinyin 不给 meaning_ja（半吊子）→ 视为没给，仍走 fill_word 补释义。"""
+    monkeypatch.setattr(
+        "app.routers.vocab.vocab.fill_word",
+        lambda word: VocabFill(meaning_ja="お金を扱う機関"),
+    )
+    res = client.post(
+        "/vocab",
+        json={"word": "银行", "source": "clicked", "pinyin": "yín háng"},
+    )
+    assert res.status_code == 200
+    assert res.json()["meaning_ja"] == "お金を扱う機関"  # 走了 LLM 补的
+
+
 # ── 4. 删词 + 越权 ────────────────────────────────────────────────────
 def test_delete_vocab(client, engine, monkeypatch):
     monkeypatch.setattr(
