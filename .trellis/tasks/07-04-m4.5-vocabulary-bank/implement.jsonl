@@ -1,0 +1,4 @@
+{"file": "docs/prd-vocabulary-bank.md", "reason": "M4.5 产品规格与边界（别做成背单词 App）"}
+{"file": "backend/app/services/srs.py", "reason": "要复用的 SRS 纯函数调度器"}
+{"file": "backend/app/services/error_store.py", "reason": "vocab_store 镜像它的 UPSERT/due/mark_reviewed 模式"}
+{"file": "backend/PYTHON_NOTES.md", "reason": "教材注释手册"}
