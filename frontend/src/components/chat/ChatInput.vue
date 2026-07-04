@@ -21,7 +21,7 @@ function onKeydown(e: KeyboardEvent) {
       v-model="text"
       :disabled="disabled"
       rows="1"
-      class="textarea textarea-bordered flex-1 resize-none"
+      class="textarea textarea-bordered paper-input flex-1 resize-none"
       placeholder="用中文聊天（Enter 发送，Shift+Enter 换行）"
       @keydown="onKeydown"
     />
@@ -35,3 +35,18 @@ function onKeydown(e: KeyboardEvent) {
     </BaseButton>
   </footer>
 </template>
+
+<style scoped>
+/* M4.4 Step 3：输入框换 tokens 壳——纸白底 + 手绘描边 + 按钮圆角 + 软影；
+   聚焦时描边染抹茶（主色反馈）。行为（Enter 发送等）不动。 */
+.paper-input {
+  background: var(--paper);
+  border: var(--border-sketch);
+  border-radius: var(--radius-btn);
+  box-shadow: var(--shadow-soft);
+}
+.paper-input:focus {
+  outline: none;
+  border-color: var(--matcha);
+}
+</style>

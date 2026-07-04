@@ -28,7 +28,7 @@ useAutoScroll(scrollEl, () => [
 </script>
 
 <template>
-  <main ref="scrollEl" class="rounded-box bg-base-200 flex-1 overflow-y-auto p-4">
+  <main ref="scrollEl" class="paper-panel flex-1 overflow-y-auto p-4">
     <p v-if="messages.length === 0" class="mt-10 text-center opacity-50">
       <slot name="empty">跟小梅说点什么吧～</slot>
     </p>

@@ -41,9 +41,9 @@ function masteryLabel(state: MasteryState): string {
 </script>
 
 <template>
-  <main class="rounded-box bg-base-200 flex-1 overflow-y-auto p-4">
+  <main class="paper-panel flex-1 overflow-y-auto p-4">
     <div class="mb-3 flex items-center justify-between">
-      <h2 class="font-semibold">我的弱点 · 小梅记得的错</h2>
+      <h2 class="font-hand text-lg font-semibold">我的弱点 · 小梅记得的错</h2>
       <BaseButton variant="ghost" size="xs" @click="$emit('close')">关闭</BaseButton>
     </div>
 
@@ -68,7 +68,7 @@ function masteryLabel(state: MasteryState): string {
         <div
           v-for="row in group.items"
           :key="`${row.type}|${row.correction}`"
-          class="rounded-box bg-base-100 flex flex-wrap items-center gap-2 p-3 text-sm"
+          class="weakness-row flex flex-wrap items-center gap-2 p-3 text-sm"
         >
           <span class="badge badge-sm" :class="ERROR_TYPE_BADGE[row.type] ?? 'badge-neutral'">
             {{ ERROR_TYPE_LABELS[row.type] ?? row.type }}
@@ -85,3 +85,13 @@ function masteryLabel(state: MasteryState): string {
     </div>
   </main>
 </template>
+
+<style scoped>
+/* 弱点条目：纸白小卡（M4.4 Step 3——只换壳：底色/描边/圆角/软影全走 tokens，结构不动） */
+.weakness-row {
+  background: var(--paper);
+  border: var(--border-sketch);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+}
+</style>

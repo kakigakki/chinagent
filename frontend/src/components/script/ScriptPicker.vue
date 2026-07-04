@@ -21,9 +21,9 @@ const grouped = computed(() => {
 </script>
 
 <template>
-  <main class="rounded-box bg-base-200 flex-1 overflow-y-auto p-4">
+  <main class="paper-panel flex-1 overflow-y-auto p-4">
     <div class="mb-3 flex items-center justify-between">
-      <h2 class="font-semibold">选择一个练习场景</h2>
+      <h2 class="font-hand text-lg font-semibold">选择一个练习场景</h2>
       <BaseButton variant="ghost" size="xs" @click="$emit('cancel')">取消</BaseButton>
     </div>
 

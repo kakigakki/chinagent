@@ -126,13 +126,9 @@ async function openWeakness() {
         </template>
       </MessageList>
 
-      <!-- 对话错误横幅：SSE 中途出错 / 请求失败时显示；发起下一轮会自动清掉（runStream 里重置） -->
-      <div
-        v-if="error"
-        class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700"
-      >
-        ⚠️ {{ error }}
-      </div>
+      <!-- 对话错误横幅：SSE 中途出错 / 请求失败时显示；发起下一轮会自动清掉（runStream 里重置）
+           M4.4 Step 3：裸红 Tailwind 类换 --warn tokens 便签风（全局最后一处裸色值） -->
+      <div v-if="error" class="error-note px-3 py-2 text-sm">⚠️ {{ error }}</div>
 
       <ChatInput
         v-model="input"
@@ -143,3 +139,14 @@ async function openWeakness() {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* 错误横幅：--warn 色系的"出错便签"（tokens 经 color-mix 调浅，零新色值字面量） */
+.error-note {
+  background: color-mix(in srgb, var(--warn) 10%, var(--paper));
+  border: 1.5px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: var(--radius-card);
+  color: var(--warn);
+  box-shadow: var(--shadow-soft);
+}
+</style>

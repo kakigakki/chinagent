@@ -49,6 +49,15 @@ body,
   font-family: var(--font-hand);
 }
 
+/* M4.4 Step 3：纸面板——聊天流 / 弱点面板 / 场景选择面板共用的绘本纸卡外壳
+   （深一度的纸 + 手绘描边 + 大圆角 + 软影）。tokens 之外零新色值。 */
+.paper-panel {
+  background: var(--paper-deep);
+  border: var(--border-sketch);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+}
+
 /* AI 气泡里 markdown 渲染内容的排版。
    因为是 v-html 注入的，<style scoped> 选不到，所以放全局。
    首尾元素去掉外边距，避免气泡里上下多出空白。 */

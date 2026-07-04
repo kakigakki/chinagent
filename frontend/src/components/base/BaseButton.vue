@@ -27,3 +27,11 @@ const SIZE_CLASS = { xs: 'btn-xs', sm: 'btn-sm', md: '' } as const
     <slot v-else />
   </button>
 </template>
+
+<style scoped>
+/* M4.4 Step 3：实心/描边按钮给一层软影（绘本的"贴纸感"）；ghost 保持无影。
+   颜色/圆角/手写字体已由 kissaten 主题 + style.css 全局路由到 tokens，这里不重复。 */
+.btn:not(.btn-ghost):not(:disabled) {
+  box-shadow: var(--shadow-soft);
+}
+</style>
