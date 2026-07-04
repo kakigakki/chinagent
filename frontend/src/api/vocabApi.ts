@@ -28,6 +28,13 @@ export async function deleteVocab(id: number): Promise<void> {
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
 }
 
+// POST /vocab/{id}/reviewed：手动「记住了」（M4.5 B 兜底）→ 后端推进该词 SRS，返回更新后的行。
+export async function reviewVocab(id: number): Promise<VocabOut> {
+  const res = await apiFetch(`/vocab/${id}/reviewed`, { method: 'POST' })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return (await res.json()) as VocabOut
+}
+
 // POST /vocab/suggest {count, hsk_level?}：让小梅推荐 N 个候选词。
 // **只返候选、不落库**——用户在前端勾选后，再对每个词各调一次 addVocab(word)。
 export async function suggestVocab(

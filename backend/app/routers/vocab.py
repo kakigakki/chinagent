@@ -10,6 +10,7 @@ user_id 从请求头 X-User-Id 取（同 chat / errors 路由），没带就归 
 """
 
 import logging
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi import status as http_status
@@ -78,6 +79,23 @@ def delete_vocab(
     if not ok:
         raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail="not found")
     # 204：FastAPI 对该状态码不返回 body。
+
+
+@router.post("/vocab/{item_id}/reviewed", response_model=VocabOut)
+def review_vocab(
+    item_id: int,
+    session: Session = Depends(get_session),
+    user_id: str = Depends(get_user_id),
+):
+    """手动「记住了」（M4.5 B 兜底）：用户自评掌握 → SRS 前进（间隔拉长、掌握度进一档）。
+
+    生词的自然复现判定留到 M5；在那之前，这个按钮是生词 SRS 唯一的推进入口——
+    不然到期生词会永远停在"待复习"、被反复回灌。id 对不上/越权 → 404。
+    """
+    row = vocab_store.mark_reviewed_by_id(session, user_id, item_id, datetime.now(UTC))
+    if row is None:
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail="not found")
+    return VocabOut.model_validate(row)
 
 
 @router.post("/vocab/suggest", response_model=SuggestResponse)

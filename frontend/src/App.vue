@@ -182,9 +182,12 @@ async function loadVocab() {
            M4.4 Step 3：裸红 Tailwind 类换 --warn tokens 便签风（全局最后一处裸色值） -->
       <div v-if="error" class="error-note px-3 py-2 text-sm">⚠️ {{ error }}</div>
 
+      <!-- disabled 只在面板打开时禁用输入；回复中（isLoading）**不禁用** textarea——
+           这样发送后焦点不丢、还能继续打字（send 事件在 useChat 里有 isLoading 守卫，
+           不会真的并发发送）。isLoading 只驱动「寄出」邮戳转圈。 -->
       <ChatInput
         v-model="input"
-        :disabled="isLoading || pickerOpen || weaknessOpen || vocabOpen"
+        :disabled="pickerOpen || weaknessOpen || vocabOpen"
         :loading="isLoading"
         @send="send"
       />

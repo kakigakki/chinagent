@@ -132,6 +132,25 @@ def due_vocab(session: Session, user_id: str, now: datetime, limit: int = 2) -> 
     return list(session.exec(stmt).all())
 
 
+def mark_reviewed_by_id(
+    session: Session, user_id: str, item_id: int, now: datetime
+) -> VocabItem | None:
+    """手动「记住了」（M4.5 B 兜底）：按 id 找到该用户的生词 → 按「答对」推进 SRS → 返回更新后的行。
+
+    自然复现判定本期没接线（留 M5），生词的 SRS 会一直停在待复习——这个手动入口先让它能动：
+    用户在生词本里点「记住了」= 自评已掌握，走和自动答对完全相同的 srs.apply_to_row(correct=True)。
+    id 对不上 / 越权（不是自己的词）→ 返回 None（路由转 404）。
+    """
+    row = session.get(VocabItem, item_id)
+    if row is None or row.user_id != user_id:
+        return None
+    srs.apply_to_row(row, correct=True, now=now)  # 复用引擎，同自动答对一条路
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
 def mark_reviewed(session: Session, user_id: str, words: list[str], now: datetime) -> None:
     """用户在对话里**正确用上**了这些生词 → 逐个按「答对」推进 SRS 并落库。
 

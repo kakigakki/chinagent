@@ -3,14 +3,15 @@
 // 场景横幅和「第 i/N 步」进度徽章已迁去舞台（StageView 的信息层）——
 // header 只剩 标题 / HSK 档位 / ⚙︎ 设置 / 我的弱点 / 选择场景（或退出场景）。
 //
-// M4.4 Step 5（Q12 组件自绘）：
-// - HSK 下拉 = 原生 <select> 化妆（纸底描边圆角 + 自绘下箭头 background-image）；
+// M4.4 Step 5 / 打磨（Q12 组件自绘）：
+// - HSK 下拉 = BaseSelect 自绘纸感下拉（原生 select 弹菜单 OS 渲染没法配纸感，故换掉）；
 // - ⚙︎ 面板 = 原生 popover API：Esc 关闭 / 点外关闭(light dismiss) / 焦点管理浏览器全包，
 //   面板内点开关不会关面板（light dismiss 只认面板外的点击）——交互行为零手写；
 // - 拼音/自动朗读/音效 = BaseToggle 自绘开关，直连 prefs 的 setter（写回 localStorage）。
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { CHARACTERS } from '@/characters'
 import BaseButton from '@/components/base/BaseButton.vue'
+import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseToggle from '@/components/base/BaseToggle.vue'
 import { autoRead, pinyinOn, setAutoRead, setPinyinOn, setSfxOn, sfxOn } from '@/lib/prefs'
 import type { Script } from '@/types'
@@ -28,11 +29,11 @@ const emit = defineEmits<{
   updateHsk: [level: number | null]
 }>()
 
-// 下拉改动 → 上抛 number | null（空串 = 「未设置」）。
-function onHskChange(event: Event) {
-  const value = (event.target as HTMLSelectElement).value
-  emit('updateHsk', value === '' ? null : Number(value))
-}
+// HSK 下拉的选项（未设置 + HSK1~6）。value=null 表示未设置。
+const hskOptions = computed(() => [
+  { value: null as number | null, label: 'HSK 未设置' },
+  ...Array.from({ length: 6 }, (_, i) => ({ value: i + 1, label: `HSK ${i + 1}` })),
+])
 
 // popover 挂在 top layer、默认居中——打开的瞬间按 ⚙︎ 按钮的位置把它摆到右下角
 // （CSS anchor 定位尚未普及，这是兼容性最好的做法；关闭时无需清理）。
@@ -56,16 +57,13 @@ function onPopToggle(event: Event) {
     <h1 class="font-hand text-xl font-bold">小梅 · 中文学习伙伴</h1>
     <div class="flex shrink-0 items-center gap-1">
       <!-- HSK 自报档位：升降档的基准，存 localStorage，两种模式都能改 -->
-      <select
-        :value="hskLevel ?? ''"
+      <BaseSelect
+        :model-value="hskLevel ?? null"
+        :options="hskOptions"
         :disabled="loading"
-        class="hsk-select"
-        title="自己的中文水平（升降档的基准）"
-        @change="onHskChange"
-      >
-        <option value="">HSK 未设置</option>
-        <option v-for="n in 6" :key="n" :value="n">HSK {{ n }}</option>
-      </select>
+        aria-label="选择你的中文水平（升降档的基准）"
+        @update:model-value="emit('updateHsk', $event)"
+      />
 
       <!-- ⚙︎ 设置：拼音标注 / 自动朗读 / 音效 / 更换老师（原生 popover） -->
       <button ref="gearBtn" class="gear-btn" popovertarget="settings-pop" title="语音、拼音与老师设置">
@@ -128,31 +126,7 @@ function onPopToggle(event: Event) {
 </template>
 
 <style scoped>
-/* HSK 下拉：原生 select 化妆——纸底描边圆角 + 右侧自绘墨色下箭头（SVG data-uri） */
-.hsk-select {
-  appearance: none;
-  background-color: var(--paper);
-  border: var(--border-sketch);
-  border-radius: var(--radius-btn);
-  box-shadow: var(--shadow-soft);
-  color: var(--ink);
-  font-size: 0.85rem;
-  line-height: 1.4;
-  padding: 0.28rem 1.5rem 0.28rem 0.6rem;
-  cursor: pointer;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%233F3A33' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.5rem center;
-  background-size: 0.6rem;
-}
-.hsk-select:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--matcha) 60%, transparent);
-  outline-offset: 2px;
-}
-.hsk-select:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
+/* HSK 下拉已换成 BaseSelect（自绘纸感下拉），原 .hsk-select 化妆样式随之退役。 */
 
 /* ⚙︎ 按钮：ghost 风（BaseButton 的 ghost 是 scoped 样式，这里的原生按钮自备一份） */
 .gear-btn {

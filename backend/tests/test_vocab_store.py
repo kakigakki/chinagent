@@ -169,3 +169,28 @@ def test_mark_reviewed_ignores_unknown_words(engine):
     with Session(engine) as session:
         vocab_store.ensure_user(session, "u1")
         vocab_store.mark_reviewed(session, "u1", ["不存在的词"], NOW)  # 不该抛异常
+
+
+# ── 7. mark_reviewed_by_id：手动「记住了」推进 SRS（M4.5 B 兜底）─────────
+def test_mark_reviewed_by_id_advances_srs(engine):
+    with Session(engine) as session:
+        vocab_store.add_vocab(session, "u1", "熊猫", "xióng māo", "パンダ", source="manual")
+        item = vocab_store.list_vocab(session, "u1")[0]
+        assert item.mastery_state == "to_review"  # 初始待复习
+
+        updated = vocab_store.mark_reviewed_by_id(session, "u1", item.id, NOW)
+        # SRS 严格等于「答对一次」的调度输出——真复用引擎，不是另写一套
+        expected = srs.schedule(srs.initial_state(NOW), correct=True, now=NOW)
+        assert updated is not None
+        assert updated.mastery_state == expected.mastery_state  # 前进（不再是 to_review）
+        assert updated.interval_days == expected.interval_days
+        # SQLite 存回来的 datetime 是 naive UTC（丢了 tzinfo），补回 UTC 再比值
+        assert updated.next_review_at.replace(tzinfo=UTC) == expected.next_review_at
+
+
+def test_mark_reviewed_by_id_rejects_other_user(engine):
+    with Session(engine) as session:
+        vocab_store.add_vocab(session, "owner", "苹果", "píng guǒ", "りんご", source="manual")
+        item = vocab_store.list_vocab(session, "owner")[0]
+        # 别人拿着 id 也推不动（越权 → None → 路由转 404）
+        assert vocab_store.mark_reviewed_by_id(session, "intruder", item.id, NOW) is None

@@ -6,7 +6,7 @@
 // 交互：① 手动加词（input + 回车/按钮）② 让小梅推荐（弹出候选，勾选加入）
 // ③ 列表按掌握度分组，每行 拼音注音(PinyinText) + 日语释义 + 掌握度徽章 + 🔊 + 删除。
 import { computed, ref } from 'vue'
-import { addVocab, deleteVocab, suggestVocab } from '@/api/vocabApi'
+import { addVocab, deleteVocab, reviewVocab, suggestVocab } from '@/api/vocabApi'
 import BaseBadge from '@/components/base/BaseBadge.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import PinyinText from '@/components/PinyinText.vue'
@@ -62,6 +62,23 @@ async function onDelete(id: number) {
     emit('changed')
   } catch (e) {
     actionError.value = e instanceof Error ? e.message : String(e)
+  }
+}
+
+// ── 记住了（B 兜底）──────────────────────────────────────────────────
+// 用户自评已掌握 → 后端推进 SRS（间隔拉长、掌握度进一档）→ 刷新列表看它换组。
+const reviewing = ref<number | null>(null)
+async function onReviewed(id: number) {
+  if (reviewing.value) return
+  reviewing.value = id
+  actionError.value = null
+  try {
+    await reviewVocab(id)
+    emit('changed')
+  } catch (e) {
+    actionError.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    reviewing.value = null
   }
 }
 
@@ -194,8 +211,19 @@ function masteryLabel(state: MasteryState): string {
           <BaseBadge :tone="MASTERY_TONE[row.mastery_state]">
             {{ masteryLabel(row.mastery_state) }}
           </BaseBadge>
+          <!-- 记住了：仅对还没掌握的词显示；点一下 SRS 前进、换到下一组 -->
           <button
-            class="icon-btn ml-auto"
+            v-if="row.mastery_state !== 'mastered'"
+            class="remembered-btn ml-auto"
+            :disabled="reviewing === row.id"
+            title="我已经记住这个词了 —— 拉长复习间隔"
+            @click="onReviewed(row.id)"
+          >
+            ✓ 记住了
+          </button>
+          <button
+            class="icon-btn"
+            :class="row.mastery_state === 'mastered' ? 'ml-auto' : ''"
             title="朗读这个词"
             @click="speak(row.word)"
           >
@@ -253,6 +281,35 @@ function masteryLabel(state: MasteryState): string {
   border: var(--border-sketch);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-soft);
+}
+
+/* 「记住了」按钮：抹茶描边的小纸片，点了推进 SRS。比图标按钮显眼一点（是个动作，不是工具） */
+.remembered-btn {
+  border: 1.5px solid color-mix(in srgb, var(--matcha) 45%, transparent);
+  background: color-mix(in srgb, var(--matcha) 8%, var(--paper));
+  color: var(--matcha);
+  font-size: 0.78rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background var(--dur-quick, 150ms) ease,
+    transform 100ms ease;
+}
+.remembered-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--matcha) 16%, var(--paper));
+}
+.remembered-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.remembered-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.remembered-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--matcha) 60%, transparent);
+  outline-offset: 2px;
 }
 
 /* 🔊 / 🗑 图标按钮：无底无边，hover 一层淡墨（同 gear-btn 的手感） */

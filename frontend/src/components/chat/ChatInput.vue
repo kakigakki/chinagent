@@ -1,58 +1,170 @@
 <script setup lang="ts">
-// 输入区：textarea + 发送按钮。输入值用 defineModel 双向绑定（v-model）。
-// Enter 发送、Shift+Enter 换行；点击/回车都通过 send 事件通知父组件。
-import BaseButton from '@/components/base/BaseButton.vue'
+// 输入区（M4.4 打磨版）：一张"便笺"——纸底描边圆角的 composer，右下角嵌一枚圆形抹茶
+// 「寄出」邮戳（纸飞机）。textarea 用 defineModel 双向绑定。
+// Enter 发送、Shift+Enter 换行；发送后**保持输入框 focus**（不 blur，方便连着聊）。
+import { nextTick, ref } from 'vue'
 
 const text = defineModel<string>({ required: true })
-defineProps<{ disabled?: boolean; loading?: boolean }>()
+// disabled：面板打开时禁用（不含 isLoading——回复中仍可继续打字，focus 不丢）。
+// loading：小梅回复中，仅让「寄出」邮戳转圈+禁点，textarea 照常可输入。
+const props = defineProps<{ disabled?: boolean; loading?: boolean }>()
 const emit = defineEmits<{ send: [] }>()
+
+const inputEl = ref<HTMLTextAreaElement | null>(null)
+
+// 发送（Enter 或点邮戳都走这里）：发完把焦点还给输入框——点按钮会夺走 focus，这里抢回来。
+function doSend() {
+  emit('send')
+  nextTick(() => inputEl.value?.focus())
+}
 
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault()
-    emit('send')
+    doSend()
   }
 }
 </script>
 
 <template>
-  <footer class="flex items-end gap-2">
+  <footer class="composer flex items-end gap-1" :class="{ 'composer--disabled': disabled }">
     <textarea
+      ref="inputEl"
       v-model="text"
       :disabled="disabled"
       rows="1"
-      class="paper-input flex-1 resize-none"
+      class="composer-input flex-1 resize-none"
       placeholder="用中文聊天（Enter 发送，Shift+Enter 换行）"
       @keydown="onKeydown"
     />
-    <BaseButton
-      variant="primary"
-      :loading="loading"
-      :disabled="disabled || !text.trim()"
-      @click="emit('send')"
+    <!-- 寄出邮戳：圆形抹茶按钮 + 纸飞机。空/回复中/面板开 → 禁用。 -->
+    <button
+      class="send-stamp"
+      :disabled="disabled || loading || !text.trim()"
+      :title="loading ? '小梅正在回复…' : '发送（Enter）'"
+      @click="doSend"
     >
-      发送
-    </BaseButton>
+      <span v-if="loading" class="send-spinner" aria-hidden="true" />
+      <svg v-else viewBox="0 0 24 24" class="send-plane" aria-hidden="true">
+        <path
+          d="M3.2 11.3 20 4.2c.7-.3 1.4.4 1.1 1.1l-7.1 16.8c-.3.7-1.3.6-1.5-.1l-1.9-6.2a1 1 0 0 0-.6-.6l-6.2-1.9c-.7-.2-.8-1.2-.1-1.5Z"
+          fill="currentColor"
+        />
+      </svg>
+      <span class="sr-only">发送</span>
+    </button>
   </footer>
 </template>
 
 <style scoped>
-/* M4.4 Step 3：输入框换 tokens 壳——纸白底 + 手绘描边 + 按钮圆角 + 软影；
-   聚焦时描边染抹茶（主色反馈）。行为（Enter 发送等）不动。 */
-.paper-input {
+/* composer：一张便笺——纸底 + 手绘描边 + 卡片圆角 + 软影；聚焦时描边染抹茶。
+   textarea 和邮戳都住在这张便笺里（gap 小、items-end 让邮戳贴着底边）。 */
+.composer {
   background: var(--paper);
-  color: var(--ink);
   border: var(--border-sketch);
-  border-radius: var(--radius-btn);
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-soft);
-  /* daisyUI textarea 退役后自补基础排版（原本由 .textarea 承担） */
-  padding: 0.55rem 0.9rem;
+  padding: 0.35rem 0.4rem 0.35rem 0.3rem;
+  transition: border-color var(--dur-quick, 150ms) ease;
+}
+.composer:focus-within {
+  border-color: var(--matcha);
+}
+.composer--disabled {
+  opacity: 0.55;
+}
+
+/* 输入本体：透明无边（外面那张便笺已经是容器），只管排版 */
+.composer-input {
+  background: transparent;
+  border: none;
+  color: var(--ink);
   font: inherit;
   line-height: 1.5;
-  min-height: 2.75rem;
+  padding: 0.35rem 0.55rem;
+  max-height: 8rem;
+  overflow-y: auto;
 }
-.paper-input:focus {
+.composer-input:focus {
   outline: none;
-  border-color: var(--matcha);
+}
+.composer-input::placeholder {
+  color: color-mix(in srgb, var(--ink) 42%, transparent);
+}
+
+/* 寄出邮戳：圆形抹茶实底 + 纸飞机白 icon；按下 squish；禁用变浅 */
+.send-stamp {
+  flex-shrink: 0;
+  width: 2.4rem;
+  height: 2.4rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: var(--matcha);
+  color: #fffdf8;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  transition:
+    transform 100ms ease,
+    background var(--dur-quick, 150ms) ease,
+    opacity var(--dur-quick, 150ms) ease;
+}
+.send-stamp:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--matcha) 88%, var(--ink));
+}
+.send-stamp:active:not(:disabled) {
+  transform: scale(0.9) rotate(-8deg); /* 盖章的手感 */
+}
+.send-stamp:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.send-stamp:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--matcha) 60%, transparent);
+  outline-offset: 2px;
+}
+.send-plane {
+  width: 1.15rem;
+  height: 1.15rem;
+  transform: translateX(1px); /* 视觉居中：纸飞机重心偏左 */
+}
+
+/* 回复中的转圈（替代纸飞机） */
+.send-spinner {
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 2px solid color-mix(in srgb, #fffdf8 45%, transparent);
+  border-top-color: #fffdf8;
+  border-radius: 50%;
+  animation: send-spin 0.7s linear infinite;
+}
+@keyframes send-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .send-stamp,
+  .composer {
+    transition: none;
+  }
+  .send-stamp:active:not(:disabled) {
+    transform: none;
+  }
+  .send-spinner {
+    animation-duration: 1.6s;
+  }
 }
 </style>
