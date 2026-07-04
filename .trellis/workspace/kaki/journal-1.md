@@ -90,3 +90,9 @@
 - 「对话只用中文」砍掉的理解逃生通道的受控补偿：①点词查义(jieba分词+语境日语义，图书馆→としょかん)②整句翻译(訳折叠)③点词→生词本source=clicked(带define的拼音/释义免二次LLM)。实测端到端通(research/translate-demo.md)。
 - 关键设计：/segment 一次返「分词+每词拼音」→ 点词与拼音注音干净共存（一次调用满足两者）。铁律守住：翻译/查义只在展示层，不写回 messages/payload。
 - 又一次践行 popover 两教训（不套 out-in Transition、不加常开 display）。tests 124→133，未动 detect prompt evals 免跑。phase2：埋点+日→中假门。
+
+## 2026-07-04 M5 自定义脚本+水平测评+脚本重构（工程完了、签收待）
+- A 脚本库重构：散乱6个→12个(每HSK级2个,难度阶梯)，Script加hsk_level，选择面板按等级分组，加social/interest类型。
+- B 自定义脚本：CustomScript表(payload=Script JSON,新表create_all无需删库)，generate(对话档LLM出草稿)/save/delete/GET合并；get_script_for(内置→自定义)接进chat/detect让自定义脚本也能驱动对话+beat；前端「自己编场景」描述→生成→预览→保存→可用/可删。
+- C 水平测评：POST /assess 从当前对话估HSK+日语理由；onboarding横幅(未设档+≥3发言)+⚙主动重测，结果经setHskLevel同步。实测初级→HSK2/高级→HSK5。
+- 全程未动 detect prompt/useChat语义，evals免跑。tests 133→144。体验打磨(主题/移动端深度)基本在M4.4已做，剩零星随手。
