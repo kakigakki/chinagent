@@ -1,0 +1,4 @@
+{"file": "docs/ROADMAP.md", "reason": "M4.7 节的完整计划与背景"}
+{"file": "backend/app/services/srs.py", "reason": "SRS 常量/调度/apply_to_row 复用点"}
+{"file": "backend/app/services/error_store.py", "reason": "due/mark_reviewed/mark_reviewed_by_id 镜像点"}
+{"file": "backend/app/services/vocab_store.py", "reason": "vocab 侧同构改动参照"}

@@ -40,3 +40,11 @@ export async function fetchMyErrors(): Promise<StoredErrorOut[]> {
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return (await res.json()) as StoredErrorOut[]
 }
+
+// POST /errors/{id}/reviewed：手动「✓ 我会了」（M4.7 R3 逃生阀）→ 后端推进该错误点 SRS，
+// 返回更新后的行。仿 vocabApi.reviewVocab；用户自评掌握，下次不再天天冒同一个点。
+export async function reviewError(id: number): Promise<StoredErrorOut> {
+  const res = await apiFetch(`/errors/${id}/reviewed`, { method: 'POST' })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return (await res.json()) as StoredErrorOut
+}

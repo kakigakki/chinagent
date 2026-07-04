@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // 弱点面板（M3 FR11）：按 SRS 掌握度分组展示用户的错误点，让他"看见小梅记得什么"。
 // 分组顺序：待复习 → 巩固中 → 已掌握；同组内按犯错次数降序（错得最多的最靠前）。
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { reviewError } from '@/api/errorApi'
 import BaseBadge from '@/components/base/BaseBadge.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import {
@@ -14,7 +15,8 @@ import {
 import type { MasteryState, StoredErrorOut } from '@/types'
 
 const props = defineProps<{ rows: StoredErrorOut[]; loading?: boolean; error?: string | null }>()
-defineEmits<{ close: [] }>()
+// close：关面板；changed：手动「我会了」后请父组件重新拉一遍 /errors（数据源单一在父，同 VocabPanel）。
+const emit = defineEmits<{ close: []; changed: [] }>()
 
 // 按掌握度分组 + 组内按 occurrence_count 降序。返回 [组名, 行[]] 的数组，空组不出现。
 const grouped = computed(() => {
@@ -39,6 +41,25 @@ function relativeReview(iso: string): string {
 function masteryLabel(state: MasteryState): string {
   return MASTERY_LABELS[state]
 }
+
+// ── 我会了（M4.7 R3 逃生阀）──────────────────────────────────────────
+// 用户自评已掌握 → 后端推进该错误点 SRS（间隔拉长、掌握度进一档）→ 刷新列表看它换组/退休。
+// 给"小梅问了、其实我会了、但没在对话里重新产出该点"这种（原本每 session 都被反复问）的确定性出口。
+const reviewing = ref<number | null>(null)
+const actionError = ref<string | null>(null)
+async function onReviewed(id: number) {
+  if (reviewing.value) return
+  reviewing.value = id
+  actionError.value = null
+  try {
+    await reviewError(id)
+    emit('changed') // 让父组件重拉 /errors
+  } catch (e) {
+    actionError.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    reviewing.value = null
+  }
+}
 </script>
 
 <template>
@@ -55,6 +76,9 @@ function masteryLabel(state: MasteryState): string {
     <p v-else-if="rows.length === 0" class="py-8 text-center text-sm opacity-60">
       还没有记录——跟小梅多聊几句，她会悄悄记下你的薄弱点，并在之后的对话里帮你巩固。
     </p>
+
+    <!-- 操作错误（「我会了」失败）：小提示，不打断列表 -->
+    <p v-if="actionError" class="mb-2 text-xs text-warn">操作失败：{{ actionError }}</p>
 
     <!-- 按掌握度分组（行入场 stagger：全局连续行号，30ms/行——纸片鱼贯落下） -->
     <div v-for="group in grouped" :key="group.state" class="mb-4">
@@ -79,7 +103,22 @@ function masteryLabel(state: MasteryState): string {
             <span class="text-ok font-semibold">{{ row.correction }}</span>
           </span>
           <BaseBadge tone="ghost">×{{ row.occurrence_count }} 次</BaseBadge>
-          <span class="ml-auto text-xs opacity-60">复习：{{ relativeReview(row.next_review_at) }}</span>
+          <!-- 我会了：仅对还没掌握的点显示；点一下 SRS 前进、下次不再天天冒（复用生词本的交互/样式） -->
+          <button
+            v-if="row.mastery_state !== 'mastered'"
+            class="remembered-btn ml-auto cursor-pointer whitespace-nowrap rounded-full px-[0.6rem] py-[0.2rem] text-[0.78rem] text-[var(--matcha)]"
+            :disabled="reviewing === row.id"
+            title="我已经会这个点了 —— 拉长复习间隔、别再反复问"
+            @click="onReviewed(row.id)"
+          >
+            ✓ 我会了
+          </button>
+          <span
+            class="text-xs opacity-60"
+            :class="row.mastery_state === 'mastered' ? 'ml-auto' : ''"
+          >
+            复习：{{ relativeReview(row.next_review_at) }}
+          </span>
         </div>
       </div>
     </div>
@@ -90,5 +129,29 @@ function masteryLabel(state: MasteryState): string {
 /* 弱点条目：手绘描边留 CSS（--border-sketch 整条 shorthand）；底色/圆角/软影已原子化到模板 class */
 .weakness-row {
   border: var(--border-sketch);
+}
+
+/* 「我会了」按钮：抹茶描边的小纸片，点了推进 SRS（复用 VocabPanel 的 remembered-btn 手感）。
+   派生色描边/底 + transition + 组合态留 CSS（结构/字色/字号/内距/圆角已原子化）。 */
+.remembered-btn {
+  border: 1.5px solid color-mix(in srgb, var(--matcha) 45%, transparent);
+  background: color-mix(in srgb, var(--matcha) 8%, var(--paper));
+  transition:
+    background var(--dur-quick, 150ms) ease,
+    transform 100ms ease;
+}
+.remembered-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--matcha) 16%, var(--paper));
+}
+.remembered-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.remembered-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.remembered-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--matcha) 60%, transparent);
+  outline-offset: 2px;
 }
 </style>

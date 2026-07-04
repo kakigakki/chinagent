@@ -79,3 +79,9 @@
 - 手机 header 独立成 ☰ burger 菜单（桌面 inline 不变），修中文 h1 逐字换行撑高的 bug。抽 SettingsRows 桌面/手机共用。
 - CLAUDE.md 新增「原子CSS优先」规则并回溯到 13 组件：静态声明搬 Tailwind 原子类，keyframes/伪元素/popover/color-mix/组合态留 scoped CSS。教训沉淀：Tailwind v4 的 utilities 在 @layer 里，SFC scoped CSS 不分层→无层的会盖过原子类，size 变体靠这个特性仍生效（子 agent 正确处理）。
 - 全程 build 绿；视觉签收并入 M4.4 那批（连同立绘 thinking/speaking 待补）。
+
+## 2026-07-04 M4.7 一期 复习机制止痛（完了）
+- 修用户实测痛点「同一点每 session 反复问」。四招：①冷却 last_surfaced_at（考过一次 20h 内不再浮现）②新点初始延迟 4h 不立即到期 ③弱点面板也加「我会了」逃生阀（+POST /errors/{id}/reviewed）④浮现 K=3 次仍没判用对也温和推进。
+- 并发关键：chat 记录浮现、detect 判定用 respect_cooldown=False 不记录——避免 chat 刚标记就把 detect 判定集挖空的竞态。设计里写死，子 agent 落实对了。
+- SRS 常量/初始延迟共用 srs.py，错误/生词同构（apply_to_row 复用延续）。删 dev 库重建（加了两列，SQLite 不能 ALTER）。tests 115→124。未动 detect prompt，evals 免跑。
+- phase 2 待做：集中复习模式、生词自然复现自动判定。

@@ -30,6 +30,13 @@ FIRST_INTERVAL_DAYS = 1.0  # 首次答对后的间隔（1 天）
 LAPSE_INTERVAL_DAYS = 0.5  # 答错后重置到的短间隔（半天后再考）
 MASTERED_THRESHOLD_DAYS = 21.0  # 间隔拉到 ≥21 天，视为"已掌握"
 
+# ── 浮现节流旋钮（M4.7 一期）：解决"每个 session 都被同一个点反复轰炸"的痛点 ──────
+# 这三个常量和上面的 SRS 系数是一伙的（都放这里做"单一真相源"），但语义不同：
+# 上面管"下次什么时候该考"（SRS 调度），下面管"到期了也别一直冒/别刚犯就追问"（浮现节流）。
+SURFACE_COOLDOWN_HOURS = 20  # 同一点两次被小梅"考"的最小间隔——一天最多考一次，杜绝每 session 轰炸
+INITIAL_DELAY_HOURS = 4  # 新点初始延迟：刚犯的错/刚加的词不立即到期，下个 session 才进复习队列
+OVEREXPOSED_K = 3  # 被浮现这么多次仍没被判"用对" → 温和推进一档，别让它永远卡 to_review、天天来
+
 
 @dataclass
 class SrsState:
@@ -47,13 +54,17 @@ class SrsState:
 
 
 def initial_state(now: datetime) -> SrsState:
-    """新发现的错误点的初始 SRS 状态：待复习，且**立刻到期**（next_review_at = now），
-    这样它会被 M3-c 的"取到期复习项"第一时间捞到、尽快考一次。"""
+    """新发现的错误点的初始 SRS 状态：待复习、系数默认、间隔 0。
+
+    M4.7 一期改动：next_review_at 不再是"立刻到期"（now），而是 now + INITIAL_DELAY_HOURS。
+    原来"发现即到期"会让刚犯的错/刚加的词在**同一个 session 的下一条消息**就被追问，很烦；
+    加个小延迟让它下个 session 才进复习队列——刚学的东西给点消化时间，符合直觉也更不打扰。
+    错误点和生词共用本函数，两边都受益。"""
     return SrsState(
         mastery_state="to_review",
         ease_factor=EASE_DEFAULT,
         interval_days=0.0,
-        next_review_at=now,
+        next_review_at=now + timedelta(hours=INITIAL_DELAY_HOURS),
     )
 
 

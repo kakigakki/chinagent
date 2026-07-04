@@ -51,6 +51,7 @@ export type MasteryState = 'to_review' | 'learning' | 'mastered'
 
 // 落库的一条错误记录（GET /errors 的行）：错误内容 + 复犯次数 + SRS 进度。
 export interface StoredErrorOut extends ErrorRecord {
+  id: number // M4.7：手动「我会了」按 id 调 POST /errors/{id}/reviewed
   occurrence_count: number // 犯了几次
   mastery_state: MasteryState
   interval_days: number // 当前复习间隔（天）

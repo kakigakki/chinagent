@@ -13,8 +13,9 @@ SRS 逻辑一行不重写：`srs.apply_to_row`（M4.5 从 error_store 抽出的�
    ㉚ 表级约束与并发 UPSERT（IntegrityError）—— 详见 PYTHON_NOTES.md
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
@@ -113,23 +114,64 @@ def delete_vocab(session: Session, user_id: str, item_id: int) -> bool:
     return True
 
 
-def due_vocab(session: Session, user_id: str, now: datetime, limit: int = 2) -> list[VocabItem]:
+def due_vocab(
+    session: Session,
+    user_id: str,
+    now: datetime,
+    limit: int = 2,
+    respect_cooldown: bool = False,
+) -> list[VocabItem]:
     """捞该用户「到期该复现」的生词：next_review_at <= now，最早到期在前，最多 limit 条。
 
     这是"生词回灌到自由聊天"的取数入口（同 error_store.due_errors 的角色）。
     limit 默认 2（比错误的 3 更保守）：生词回灌只在自由聊天注入，且要和小梅的正常闲聊
     共存，塞太多词会让对话变生硬——PRD 明确 ≤2。
+
+    M4.7 一期加 respect_cooldown（同 due_errors 的冷却过滤，防每 session 都塞同一个词）：
+    True 时只捞 last_surfaced_at 为空、或距上次浮现已超 SURFACE_COOLDOWN_HOURS 的词。
+    生词只在自由聊天注入、没有 detect 那样的并行判定，所以不涉及并发双计问题——
+    chat 注入后调 record_surfaced 记一次即可。
     """
+    conditions = [
+        VocabItem.user_id == user_id,
+        col(VocabItem.next_review_at) <= now,
+    ]
+    if respect_cooldown:
+        cooldown_before = now - timedelta(hours=srs.SURFACE_COOLDOWN_HOURS)
+        conditions.append(
+            or_(
+                col(VocabItem.last_surfaced_at).is_(None),
+                col(VocabItem.last_surfaced_at) <= cooldown_before,
+            )
+        )
     stmt = (
         select(VocabItem)
-        .where(
-            VocabItem.user_id == user_id,
-            col(VocabItem.next_review_at) <= now,
-        )
+        .where(*conditions)
         .order_by(col(VocabItem.next_review_at).asc())
         .limit(limit)
     )
     return list(session.exec(stmt).all())
+
+
+def record_surfaced(session: Session, user_id: str, words: list[str], now: datetime) -> None:
+    """记录这批生词「刚被回灌进自由聊天一次」：置 last_surfaced_at=now、surfaced_count += 1。
+
+    由 /chat/stream 注入生词后调用（同 error_store.record_surfaced 的角色，按 word 匹配）。
+    生词侧不做 R4 的 K 次温和推进——生词的自然复现自动判定本期没接（留 phase 2），
+    只有手动「记住了」能推进；这里单纯记浮现次数与时间，供冷却过滤用。
+    word 对不上任何行就静默跳过。
+    """
+    if not words:
+        return  # 没有要记录的词，不碰数据库
+    stmt = select(VocabItem).where(
+        VocabItem.user_id == user_id,
+        col(VocabItem.word).in_(words),  # 一次查出所有命中的行 📘[手册:㉗]
+    )
+    for row in session.exec(stmt).all():
+        row.last_surfaced_at = now
+        row.surfaced_count += 1
+        session.add(row)
+    session.commit()
 
 
 def mark_reviewed_by_id(

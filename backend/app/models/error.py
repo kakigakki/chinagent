@@ -70,3 +70,11 @@ class StoredError(SQLModel, table=True):
     interval_days: float = Field(default=0.0)  # 当前复习间隔（天）；0 = 还没排过
     # 下次该复习的时间。M3-c 要按 "next_review_at <= now" 捞到期项 → 建索引。
     next_review_at: datetime = Field(default_factory=lambda: datetime.now(UTC), index=True)
+
+    # ── 浮现节流（M4.7 一期）：控制"到期了也别每 session 都冒"──────────────
+    # last_surfaced_at：最近一次被小梅"考"（回灌进对话）的时间；None = 从没考过。
+    # due_errors(respect_cooldown=True) 会用它叠加冷却过滤：距上次浮现 < SURFACE_COOLDOWN_HOURS
+    # 的点即便到期也先不冒，杜绝一个 session 反复轰炸同一个点。
+    last_surfaced_at: datetime | None = Field(default=None)
+    # surfaced_count：累计被浮现的次数。用于 R4「浮现 K 次仍没判用对 → 温和推进」的死循环防御。
+    surfaced_count: int = Field(default=0)

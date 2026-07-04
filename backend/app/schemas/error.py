@@ -97,6 +97,9 @@ class StoredErrorOut(BaseModel):
     # 读值建模型（默认只接受 dict）。📘[手册:㉝]
     model_config = ConfigDict(from_attributes=True)
 
+    # M4.7：外露 id，前端「✓ 我会了」按钮据此调 POST /errors/{id}/reviewed。
+    # （之前弱点面板只读不写不需要 id；加了手动逃生阀后必须能定位到具体行。）
+    id: int
     type: ErrorType
     original: str  # 最近一次犯这个错时的原话
     correction: str

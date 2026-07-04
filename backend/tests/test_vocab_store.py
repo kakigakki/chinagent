@@ -146,6 +146,23 @@ def test_due_vocab_filters_sorts_and_limits(engine):
     assert words == ["w-oldest", "w-old"]
 
 
+def test_due_vocab_cooldown_filters_recently_surfaced(engine):
+    """respect_cooldown=True：刚浮现的词冷却期内不再被捞；record_surfaced 记时间/计数。"""
+    naive_now = NOW.replace(tzinfo=None)
+    with Session(engine) as session:
+        seed(session, "w-cold", naive_now - timedelta(days=1))  # 到期
+        vocab_store.record_surfaced(session, "u1", ["w-cold"], NOW)  # 刚浮现（= now）
+        row = vocab_store._find_vocab(session, "u1", "w-cold")
+        assert row is not None
+        assert row.surfaced_count == 1
+        assert row.last_surfaced_at == NOW.replace(tzinfo=None)
+
+        # 冷却期内（刚浮现）尊重冷却时不该再冒；不看冷却时仍能捞。
+        assert vocab_store.due_vocab(session, "u1", NOW, respect_cooldown=True) == []
+        got = vocab_store.due_vocab(session, "u1", NOW, respect_cooldown=False)
+        assert [r.word for r in got] == ["w-cold"]
+
+
 # ── 6. mark_reviewed 严格复用 srs.schedule ───────────────────────────
 def test_mark_reviewed_matches_schedule(engine):
     """答对（mark_reviewed）后 SRS 字段 == srs.schedule(initial_state, correct=True) 的输出。

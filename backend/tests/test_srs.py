@@ -14,13 +14,17 @@ from app.services import srs
 NOW = datetime(2026, 6, 23, 12, 0, 0, tzinfo=UTC)
 
 
-def test_initial_state_is_due_now():
-    """新错误点：待复习、系数默认、立刻到期（这样 M3-c 会马上捞到它）。"""
+def test_initial_state_has_initial_delay():
+    """新错误点：待复习、系数默认、间隔 0，且 next_review_at = now + 初始延迟（M4.7 一期）。
+
+    改动前是"立刻到期"（== now）；现在给 INITIAL_DELAY_HOURS 的小延迟，刚犯/刚加的
+    点不再在同一 session 下一条就被追问，下个 session 才进复习队列。"""
     s = srs.initial_state(NOW)
     assert s.mastery_state == "to_review"
     assert s.ease_factor == srs.EASE_DEFAULT
     assert s.interval_days == 0.0
-    assert s.next_review_at == NOW  # 立刻到期
+    # 不再立刻到期：延后 INITIAL_DELAY_HOURS 小时。
+    assert s.next_review_at == NOW + timedelta(hours=srs.INITIAL_DELAY_HOURS)
 
 
 def test_first_correct_starts_one_day_interval():

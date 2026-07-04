@@ -61,8 +61,14 @@ def chat_stream(
     # M3-c 检索回灌：捞该用户「到期该复习」的错误点（最多 3 条），拼一段「薄弱点复现」
     # 小节让小梅不动声色地再考一次——这就是"小梅记得你的错"的核心体验。
     # 没有到期项时小节是空串，system 和以前逐字一致（零注入、零额外 token）。
+    # M4.7 一期：注入用 respect_cooldown=True——一个点在冷却期（SURFACE_COOLDOWN_HOURS）内
+    # 只会被"考"一次，不再每 session/每条消息都冒同一个点（解"反复轰炸"痛点）。
     now = datetime.now(UTC)
-    due = error_store.due_errors(session, user_id, now)
+    due = error_store.due_errors(session, user_id, now, respect_cooldown=True)
+    # 注入前先把这批点标记为"刚浮现"（一次同步 DB 写，很快）：置 last_surfaced_at=now、
+    # surfaced_count+1，顺带 R4（考够 K 次仍没自然用对的点温和推进）。detect 判定不记录浮现
+    # （见 errors.py），避免和这里的并行请求双计。
+    error_store.record_surfaced(session, user_id, [e.dedup_key for e in due], now)
     system = base + build_review_section(due)
 
     # M4.5 生词回灌：**仅自由聊天**追加「生词复现」小节，让小梅自然地把到期生词用进对话。
@@ -72,7 +78,9 @@ def chat_stream(
     # 自然复现的"用对了吗"判定不并入 detect（避免把 evals 黄金集校准过的识别任务搞成四合一，
     # 有回归风险），留到 M5 有独立轻量判定时再接。
     if is_free_chat:
-        vocab_due = vocab_store.due_vocab(session, user_id, now)
+        # 同错误侧：注入用 respect_cooldown=True + 记录浮现，防每 session 都塞同一个词。
+        vocab_due = vocab_store.due_vocab(session, user_id, now, respect_cooldown=True)
+        vocab_store.record_surfaced(session, user_id, [v.word for v in vocab_due], now)
         system += build_vocab_section(vocab_due)
 
     def event_generator():  # 生成器：逐条产出 SSE 文本行 📘[手册:④]

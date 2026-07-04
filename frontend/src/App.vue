@@ -77,6 +77,11 @@ async function openWeakness() {
   pickerOpen.value = false // 互斥：关掉另两个面板
   vocabOpen.value = false
   weaknessOpen.value = true
+  await loadWeakness()
+}
+
+// 拉错误列表（openWeakness 首次拉 + 面板内「我会了」后刷新都用它，M4.7）。
+async function loadWeakness() {
   weaknessLoading.value = true
   weaknessError.value = null
   try {
@@ -162,6 +167,7 @@ async function loadVocab() {
         :loading="weaknessLoading"
         :error="weaknessError"
         @close="weaknessOpen = false"
+        @changed="loadWeakness"
       />
       <VocabPanel
         v-else-if="vocabOpen"

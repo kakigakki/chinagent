@@ -59,3 +59,9 @@ class VocabItem(SQLModel, table=True):
     # 下次该复习的时间。due_vocab 按 "next_review_at <= now" 捞到期项 → 建索引。
     next_review_at: datetime = Field(default_factory=lambda: datetime.now(UTC), index=True)
     added_at: datetime = Field(default_factory=lambda: datetime.now(UTC))  # 加入生词本的时间
+
+    # ── 浮现节流（M4.7 一期）：与 StoredError 完全同构（同名两列，共用一套逻辑）──────
+    # last_surfaced_at：最近一次被回灌进自由聊天的时间；None = 从没浮现过。
+    # due_vocab(respect_cooldown=True) 用它叠加冷却过滤，防每 session 都把同一个词塞进对话。
+    last_surfaced_at: datetime | None = Field(default=None)
+    surfaced_count: int = Field(default=0)  # 累计被浮现次数（错误侧有 K 推进，生词侧目前只计数）

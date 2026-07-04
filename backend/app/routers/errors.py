@@ -11,7 +11,8 @@ user_id 从请求头 X-User-Id 取（前端 localStorage 生成的 uuid）；没
 import logging
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi import status as http_status
 from sqlmodel import Session
 
 from app.db import get_session
@@ -52,10 +53,13 @@ def detect(
 ):
     msgs = [{"role": m.role, "content": m.content} for m in req.messages]
 
-    # M3-d：先捞该用户「到期该复习」的错误点当**判定清单**。必须在 detect 之前查——
-    # 和 /chat/stream 注入用的是同一个查询函数，保证"考的"和"判的"是同一批点。
+    # M3-d：先捞该用户「到期该复习」的错误点当**判定清单**。必须在 detect 之前查。
+    # M4.7 一期：判定清单**显式** respect_cooldown=False（不看冷却、也不记录浮现）。
+    # 原因（并发）：detect 和 /chat/stream 是并行请求，chat 刚把某点标记为"刚浮现"（进冷却），
+    # detect 仍要能判它这轮用对没——若这里也开冷却过滤会把刚浮现的点排除、漏判。浮现的记录
+    # 统一只在 chat 做（record_surfaced），detect 只读判定、不写浮现，两边不竞态、不双计。
     now = datetime.now(UTC)
-    due = error_store.due_errors(session, user_id, now)
+    due = error_store.due_errors(session, user_id, now, respect_cooldown=False)
 
     # M3.1：场景模式下再解析出「当前节点」，让这次调用顺带判定节点完没完成。
     beat = _resolve_beat(req.script_id, req.beat_index)
@@ -98,3 +102,21 @@ def my_errors(
     # M3-e：弱点仪表盘要看 SRS 进度，响应从"纯错误内容"扩成带 occurrence_count / 掌握度 /
     # 下次复习时间的完整形状。model_validate(行) 直接按属性映射成 DTO。📘[手册:㉝]
     return [StoredErrorOut.model_validate(r) for r in rows]
+
+
+@router.post("/errors/{item_id}/reviewed", response_model=StoredErrorOut)
+def review_error(
+    item_id: int,
+    session: Session = Depends(get_session),
+    user_id: str = Depends(get_user_id),
+):
+    """手动「✓ 我会了」（M4.7 R3 逃生阀，仿 /vocab/{id}/reviewed）：用户在弱点面板自评已掌握
+    → SRS 前进（间隔拉长、掌握度进一档），下次不再天天冒。
+
+    这是给"小梅问了、用户其实会了、但没在对话里重新产出该点"这种（原本 SRS 一步不动、
+    每 session 都问）情况的确定性出口。id 对不上 / 越权（不是自己的行）→ 404。
+    """
+    row = error_store.mark_reviewed_by_id(session, user_id, item_id, datetime.now(UTC))
+    if row is None:
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail="not found")
+    return StoredErrorOut.model_validate(row)

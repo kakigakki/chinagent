@@ -14,8 +14,9 @@ M3-c/d（SRS 接线）：本层还负责把 srs.py 纯函数算出的新状态**
 """
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
@@ -131,23 +132,90 @@ def _apply_srs(row: StoredError, correct: bool, now: datetime) -> None:
     srs.apply_to_row(row, correct=correct, now=now)
 
 
-def due_errors(session: Session, user_id: str, now: datetime, limit: int = 3) -> list[StoredError]:
+def due_errors(
+    session: Session,
+    user_id: str,
+    now: datetime,
+    limit: int = 3,
+    respect_cooldown: bool = False,
+) -> list[StoredError]:
     """捞该用户「到期该复习」的错误点：next_review_at <= now，最早到期的在前，最多 limit 条。
 
     这是「小梅记得你的错」的取数入口：/chat/stream 用它拼「薄弱点复现」小节、
-    /detect 用它拼「待复现清单」——两边走同一个查询，保证考的和判的是同一批点。
-    limit 默认 3：回灌是按条数计 token 成本的（PRD §10 A7），宁少勿多。
+    /detect 用它拼「待复现清单」。limit 默认 3：回灌按条数计 token 成本（PRD §10 A7），宁少勿多。
+
+    M4.7 一期加 respect_cooldown（防每 session 轰炸）：
+    - True（/chat 注入用）：在"到期"之上再叠一层冷却过滤——只捞 last_surfaced_at 为空、
+      或距上次浮现已超过 SURFACE_COOLDOWN_HOURS 的点。这样一个点浮现一次后，冷却期内即便
+      仍到期也不会被再捞出来（同 session 后续消息 / 短时间内的新 session 都不会重复冒同一个点）。
+    - False（默认，/detect 判定用）：**不看冷却**。因为 chat 和 detect 是并行请求、chat 刚把某点
+      标记浮现，detect 仍要能判它这轮用对没——若 detect 也受冷却影响会把刚浮现的点排除、漏判。
+      浮现的记录只在 chat 做（见 record_surfaced），detect 只读不写，两边不产生竞态、不双计。
     """
+    conditions = [
+        StoredError.user_id == user_id,
+        col(StoredError.next_review_at) <= now,
+    ]
+    if respect_cooldown:
+        # 冷却过滤：从没浮现过（NULL），或距上次浮现已超过冷却期，才算"可再浮现"。
+        cooldown_before = now - timedelta(hours=srs.SURFACE_COOLDOWN_HOURS)
+        conditions.append(
+            or_(
+                col(StoredError.last_surfaced_at).is_(None),
+                col(StoredError.last_surfaced_at) <= cooldown_before,
+            )
+        )
     stmt = (
         select(StoredError)
-        .where(
-            StoredError.user_id == user_id,
-            col(StoredError.next_review_at) <= now,
-        )
+        .where(*conditions)
         .order_by(col(StoredError.next_review_at).asc())
         .limit(limit)
     )
     return list(session.exec(stmt).all())
+
+
+def record_surfaced(session: Session, user_id: str, dedup_keys: list[str], now: datetime) -> None:
+    """记录这批点「刚被小梅考了一次」：置 last_surfaced_at=now、surfaced_count += 1。
+
+    **只由 /chat/stream 注入时调用**（detect 不调，避免并行双计——见 due_errors 的注释）。
+    顺带做 R4「防问了也白问」：其中 mastery_state 还停在 to_review、且被浮现次数已达
+    OVEREXPOSED_K 的点，调 srs.apply_to_row(correct=True) 温和推进一档——考够 K 次还没在对话里
+    自然用对，别让它永远卡待复习、每冷却期都来。key 对不上任何行就静默跳过（清单可能刚变）。
+    """
+    if not dedup_keys:
+        return  # 没有要记录的点，不碰数据库
+    stmt = select(StoredError).where(
+        StoredError.user_id == user_id,
+        col(StoredError.dedup_key).in_(dedup_keys),  # 一次查出所有命中的行 📘[手册:㉗]
+    )
+    for row in session.exec(stmt).all():
+        row.last_surfaced_at = now
+        row.surfaced_count += 1
+        # R4：考够 K 次仍卡在待复习 → 当作"答对"温和推进（间隔拉长、掌握度前进），打破死循环。
+        # 注意先自增再判断，用的是"含这次在内"的累计次数。
+        if row.mastery_state == "to_review" and row.surfaced_count >= srs.OVEREXPOSED_K:
+            _apply_srs(row, correct=True, now=now)
+        session.add(row)
+    session.commit()
+
+
+def mark_reviewed_by_id(
+    session: Session, user_id: str, item_id: int, now: datetime
+) -> StoredError | None:
+    """手动「我会了」（M4.7 R3 逃生阀，仿 vocab_store.mark_reviewed_by_id）：
+    按 id 找到该用户的错误点 → 按「答对」推进 SRS → 返回更新后的行。
+
+    用户在弱点面板点「✓ 我会了」= 自评已掌握，走和自动答对完全相同的 srs.apply_to_row(correct=True)。
+    id 对不上 / 越权（不是自己的行）→ 返回 None（路由转 404）。
+    """
+    row = session.get(StoredError, item_id)
+    if row is None or row.user_id != user_id:
+        return None
+    _apply_srs(row, correct=True, now=now)  # 复用引擎，同自动答对一条路
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
 
 
 def mark_reviewed(session: Session, user_id: str, dedup_keys: list[str], now: datetime) -> None:
