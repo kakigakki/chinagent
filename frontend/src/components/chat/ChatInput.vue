@@ -98,7 +98,18 @@ function onKeydown(e: KeyboardEvent) {
 
 /* 输入本体：透明无边（外面那张便笺已经是容器），只管排版 */
 .composer-input {
-  background: transparent;
+  /* 横格纹：一眼读成"信纸/备忘录"而不是"输入框"——这是便签的招牌信号。
+     线周期 = line-height（1.5em），文字正好落在横线上；background-attachment: local
+     让格纹随内容一起滚动（超 4 行滚动时线不会错位）。 */
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(1.5em - 1px),
+    color-mix(in srgb, var(--ink) 11%, transparent) calc(1.5em - 1px),
+    color-mix(in srgb, var(--ink) 11%, transparent) 1.5em
+  );
+  background-attachment: local;
+  background-position: 0 0.5em; /* 下移半行，让横线落在文字下缘（不穿过字） */
   border: none;
   color: var(--ink);
   font: inherit;
