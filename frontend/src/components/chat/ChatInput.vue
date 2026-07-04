@@ -2,7 +2,7 @@
 // 输入区（M4.4 打磨版）：一张"便笺"——纸底描边圆角的 composer，右下角嵌一枚圆形抹茶
 // 「寄出」邮戳（纸飞机）。textarea 用 defineModel 双向绑定。
 // Enter 发送、Shift+Enter 换行；发送后**保持输入框 focus**（不 blur，方便连着聊）。
-import { nextTick, ref } from 'vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
 
 const text = defineModel<string>({ required: true })
 // disabled：面板打开时禁用（不含 isLoading——回复中仍可继续打字，focus 不丢）。
@@ -11,6 +11,24 @@ const props = defineProps<{ disabled?: boolean; loading?: boolean }>()
 const emit = defineEmits<{ send: [] }>()
 
 const inputEl = ref<HTMLTextAreaElement | null>(null)
+
+// 自增高：内容多就长高，最多 4 行，超过 4 行才出滚动条。
+// textarea 本身不会自动长高，得手动量 scrollHeight——先归零再设，才量得准。
+const MAX_ROWS = 4
+function autosize() {
+  const el = inputEl.value
+  if (!el) return
+  el.style.height = 'auto'
+  const cs = getComputedStyle(el)
+  const lh = parseFloat(cs.lineHeight) || 24
+  const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)
+  const maxH = lh * MAX_ROWS + padY
+  el.style.height = `${Math.min(el.scrollHeight, maxH)}px`
+  el.style.overflowY = el.scrollHeight > maxH ? 'auto' : 'hidden' // 到 4 行才出滚动条
+}
+onMounted(autosize)
+// 内容变化（含发送后清空 → 缩回 1 行）时重新量高。
+watch(text, () => nextTick(autosize))
 
 // 发送（Enter 或点邮戳都走这里）：发完把焦点还给输入框——点按钮会夺走 focus，这里抢回来。
 function doSend() {
@@ -57,18 +75,22 @@ function onKeydown(e: KeyboardEvent) {
 </template>
 
 <style scoped>
-/* composer：一张便笺——纸底 + 手绘描边 + 卡片圆角 + 软影；聚焦时描边染抹茶。
-   textarea 和邮戳都住在这张便笺里（gap 小、items-end 让邮戳贴着底边）。 */
+/* composer：一张便笺——**近白暖纸**（比奶油色页底/咖啡馆背景更亮，才读得出是张卡片）
+   + 清晰描边 + 卡片圆角 + 浮起阴影；聚焦时描边染抹茶 + 光晕。
+   （之前用 --paper + 14% 淡墨边，和同色背景糊在一起，看着不像便签——加大对比。） */
 .composer {
-  background: var(--paper);
-  border: var(--border-sketch);
+  background: #fffdf8;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 22%, transparent);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-soft);
+  box-shadow: 0 3px 12px rgba(63, 58, 51, 0.12);
   padding: 0.35rem 0.4rem 0.35rem 0.3rem;
-  transition: border-color var(--dur-quick, 150ms) ease;
+  transition:
+    border-color var(--dur-quick, 150ms) ease,
+    box-shadow var(--dur-quick, 150ms) ease;
 }
 .composer:focus-within {
   border-color: var(--matcha);
+  box-shadow: 0 3px 14px color-mix(in srgb, var(--matcha) 22%, transparent);
 }
 .composer--disabled {
   opacity: 0.55;
@@ -82,8 +104,7 @@ function onKeydown(e: KeyboardEvent) {
   font: inherit;
   line-height: 1.5;
   padding: 0.35rem 0.55rem;
-  max-height: 8rem;
-  overflow-y: auto;
+  overflow-y: hidden; /* 高度与滚动条都由 autosize() 用 JS 控制（最多 4 行） */
 }
 .composer-input:focus {
   outline: none;
