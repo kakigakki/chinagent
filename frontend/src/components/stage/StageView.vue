@@ -7,7 +7,8 @@
 //
 // 状态机只**消费**既有 refs，不改 useChat/useAudio 任何语义（后端零改动铁律的前端版）：
 //   isLoading → thinking；useAudio.speaking 非空 → speaking；其余 → idle。
-// happy 差分 V1 不接（缺"开心"触发信号，插座留在 CharaState 里）。
+// happy 差分（07-05 接入）：脚本通关 / 已通关态由外部传 happy=true → 切 happy 立绘；
+//   debugState prop 供 Debug 菜单强制预览某一态（优先级最高）。
 import { computed, ref } from 'vue'
 import PlaceholderChara from './PlaceholderChara.vue'
 import { activeCharacter, type CharaState } from '@/characters'
@@ -21,13 +22,19 @@ const props = defineProps<{
   isLoading: boolean
   activeScript?: Script
   beatIndex?: number | null
+  // 通关 / 已通关时 = true → 小梅切 happy 立绘（正反馈的角色表情）。
+  happy?: boolean
+  // Debug 菜单强制指定的立绘状态（预览各态）；非空时覆盖一切。null = 不覆盖。
+  debugState?: CharaState | null
 }>()
 
 const chara = activeCharacter
 
-// ── 状态机：既有 refs 的纯映射 ────────────────────────────────
+// ── 状态机：既有 refs 的纯映射 + 两层外部覆盖（debug 最高、happy 其次）──────
 const { speaking } = useAudio()
 const state = computed<CharaState>(() => {
+  if (props.debugState) return props.debugState // Debug 预览：强制某一态
+  if (props.happy) return 'happy' // 通关正反馈：开心
   if (props.isLoading) return 'thinking'
   if (speaking.value) return 'speaking'
   return 'idle'
@@ -275,6 +282,19 @@ function toggleCollapsed() {
 .stage-chara--thinking {
   animation: none;
   transform: rotate(-2deg);
+}
+/* happy：通关的开心，比 breathe 更弹一点（轻快上下跳） */
+.stage-chara--happy {
+  animation: chara-happy 0.6s ease-in-out infinite;
+}
+@keyframes chara-happy {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-8px) scale(1.02);
+  }
 }
 @keyframes chara-breathe {
   0%,

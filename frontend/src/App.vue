@@ -12,13 +12,19 @@ import WeaknessPanel from '@/components/error/WeaknessPanel.vue'
 import ScriptPicker from '@/components/script/ScriptPicker.vue'
 import ScriptGoals from '@/components/script/ScriptGoals.vue'
 import ScriptCelebration from '@/components/script/ScriptCelebration.vue'
+import ScriptClearedCard from '@/components/script/ScriptClearedCard.vue'
+import Confetti from '@/components/effects/Confetti.vue'
+import DebugMenu from '@/components/debug/DebugMenu.vue'
 import StageView from '@/components/stage/StageView.vue'
 import VocabPanel from '@/components/vocab/VocabPanel.vue'
 import { useAssess } from '@/composables/useAssess'
 import { useChat } from '@/composables/useChat'
 import { useScripts } from '@/composables/useScripts'
 import { deleteScript, fetchCompletions, saveScript } from '@/api/scriptApi'
-import type { Script, StoredErrorOut, VocabOut } from '@/types'
+import { debugEnabled } from '@/lib/debug'
+import { ding, fanfare, page, pop } from '@/lib/sfx'
+import type { CharaState } from '@/characters'
+import type { ChatMessage, ErrorRecord, Script, StoredErrorOut, VocabOut } from '@/types'
 
 const {
   messages,
@@ -31,11 +37,14 @@ const {
   errorsByIndex,
   goals,
   goalsMet,
+  scriptTitle,
   celebration,
+  cleared,
   send,
   startScript,
   exitScript,
   dismissCelebration,
+  backToMain,
   setHskLevel,
 } = useChat()
 const { scripts, loading: scriptsLoading, error: scriptsError, load, reload } = useScripts()
@@ -97,12 +106,19 @@ function onSelect(id: string) {
 function onExit() {
   exitScript()
   pickerOpen.value = false
+  debugStageState.value = null // 清掉可能残留的 debug 立绘覆盖
 }
 
-// 通关庆祝「继续」：关庆祝浮层 + 退出场景，并刷新通关记录（列表徽章即时更新）。
+// 通关庆祝「继续」：只关浮层进「已通关」态（留在场景）；顺手刷新通关记录（徽章即时更新）。
 async function onCelebrationContinue() {
   dismissCelebration()
   await loadCompletions()
+}
+
+// 已通关态「回到主界面」：真正退出场景回自由聊天。
+function onBackToMain() {
+  backToMain()
+  debugStageState.value = null // 清掉可能残留的 debug 立绘覆盖
 }
 
 // M5 Part B：保存自定义脚本 → 落库 → 强制重拉列表（reload 绕缓存守卫）→ 直接选中新脚本开练。
@@ -125,6 +141,80 @@ async function loadCompletions() {
     completions.value = await fetchCompletions()
   } catch {
     /* 徽章是锦上添花，拉不到就不显示，静默忽略 */
+  }
+}
+
+// ── Debug 菜单（仅 ?debug=1）：设计元素预览/触发的集中分派 ──────────────────
+// DebugMenu 是哑按钮列，动作 id 上抛到这里统一实现（这里持 useChat 全部状态、也能调 sfx）。
+// debugStageState 强制舞台立绘某态（传给 StageView 的 debug-state，优先级最高）。
+const debugStageState = ref<CharaState | null>(null)
+
+// 造一份假脚本状态（庆祝 / 已通关预览共用）。
+function debugDummyScript() {
+  scriptTitle.value = '调试场景'
+  goals.value = ['目标一', '目标二', '目标三']
+  goalsMet.value = [true, true, true]
+  scriptId.value = 'debug'
+}
+// 造一对假消息 + 挂 n 张示例错题便签（预览便签落下/胶带/音效/排版）。
+function debugInsertErrors(n: number) {
+  const samples: ChatMessage[] = [
+    { role: 'user', content: '（调试）我昨天去公园玩了。' },
+    { role: 'assistant', content: '（调试）真不错呀～那你玩得开心吗？' },
+  ]
+  const userIdx = messages.value.length
+  messages.value.push(...samples)
+  const all: ErrorRecord[] = [
+    { type: 'grammar', original: '我昨天去公园玩了', correction: '我昨天去公园玩了（示例）', explanation: '（示例）語順の説明がここに入ります。' },
+    { type: 'vocab', original: '玩', correction: '游玩', explanation: '（示例）より自然な語彙の説明。' },
+    { type: 'false_friend', original: '公园', correction: '公园', explanation: '（示例）日中同形異義語の注意点。' },
+  ]
+  errorsByIndex.value[userIdx] = all.slice(0, n)
+}
+
+function onDebugAction(id: string) {
+  switch (id) {
+    case 'celebrate':
+      debugDummyScript()
+      celebration.value = { scriptId: 'debug', title: scriptTitle.value, goals: [...goals.value] }
+      fanfare()
+      break
+    case 'preview-cleared':
+      debugDummyScript()
+      messages.value = [
+        { role: 'user', content: '（调试）你好，我想买瓶水。' },
+        { role: 'assistant', content: '（调试）好呀～这瓶水三块钱哦！' },
+      ]
+      cleared.value = true
+      break
+    case 'happy-toggle':
+      debugStageState.value = debugStageState.value === 'happy' ? null : 'happy'
+      break
+    case 'error-1':
+      debugInsertErrors(1)
+      break
+    case 'error-3':
+      debugInsertErrors(3)
+      break
+    case 'sfx-fanfare':
+      fanfare()
+      break
+    case 'sfx-ding':
+      ding()
+      break
+    case 'sfx-pop':
+      pop()
+      break
+    case 'sfx-page':
+      page()
+      break
+    case 'chara-cycle': {
+      // 循环切 idle → thinking → speaking → happy → 关（null）。
+      const order: (CharaState | null)[] = ['idle', 'thinking', 'speaking', 'happy', null]
+      const i = order.indexOf(debugStageState.value)
+      debugStageState.value = order[(i + 1) % order.length]
+      break
+    }
   }
 }
 
@@ -196,13 +286,17 @@ async function loadVocab() {
         :is-loading="isLoading"
         :active-script="activeScript"
         :beat-index="beatIndex"
+        :happy="!!celebration || cleared"
+        :debug-state="debugStageState"
       />
     </div>
 
     <!-- 内容列：移动端 = 舞台下方常规流；桌面端 = 浮在场景上、靠右的半透明纸面（z-10） -->
     <div
-      class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 lg:absolute lg:inset-y-0 lg:right-0 lg:z-10 lg:w-[46%] lg:max-w-[600px] lg:p-4"
+      class="relative flex min-h-0 min-w-0 flex-1 flex-col gap-3 lg:absolute lg:inset-y-0 lg:right-0 lg:z-10 lg:w-[46%] lg:max-w-[600px] lg:p-4"
     >
+      <!-- 已通关态聊天区一次性轻彩带：进入时落一遍（~2s）就散，pointer-events:none 不挡交互，不常驻 -->
+      <Confetti v-if="cleared" :pieces="10" :waves="1" :duration-ms="2000" class="z-20" />
       <ChatHeader
         :active-script="activeScript"
         :loading="isLoading"
@@ -264,9 +358,18 @@ async function loadVocab() {
         </div>
         <!-- 脚本闯关任务清单：脚本模式且有目标时浮在消息区上方，随 AI 判官逐条点亮 -->
         <ScriptGoals v-if="scriptId && goals.length" :goals="goals" :met="goalsMet" />
-        <MessageList :messages="messages" :errors-by-index="errorsByIndex">
+        <MessageList :messages="messages" :errors-by-index="errorsByIndex" :cleared="cleared">
           <template #empty>
             跟小梅说点什么吧，比如「你好，我想练习中文」——或点右上角「选择场景」开始引导练习。
+          </template>
+          <!-- 已通关：底部结算卡（滚动区内）——🎉+达成目标+回到主界面 -->
+          <template #footer>
+            <ScriptClearedCard
+              v-if="cleared"
+              :title="scriptTitle"
+              :goals="goals"
+              @back="onBackToMain"
+            />
           </template>
         </MessageList>
       </template>
@@ -280,7 +383,7 @@ async function loadVocab() {
            不会真的并发发送）。isLoading 只驱动「寄出」邮戳转圈。 -->
       <ChatInput
         v-model="input"
-        :disabled="pickerOpen || weaknessOpen || vocabOpen"
+        :disabled="pickerOpen || weaknessOpen || vocabOpen || cleared"
         :loading="isLoading"
         @send="send"
       />
@@ -290,13 +393,16 @@ async function loadVocab() {
          浮在最上层（z-50），与三面板/对话并存，全程不进对话历史。 -->
     <AssessDialog />
 
-    <!-- 脚本通关庆祝浮层：全目标达成时（celebration 置位）全屏强正反馈；「继续」退出场景。 -->
+    <!-- 脚本通关庆祝浮层：全目标达成时（celebration 置位）全屏强正反馈；「继续」进已通关态。 -->
     <ScriptCelebration
       v-if="celebration"
       :title="celebration.title"
       :goals="celebration.goals"
       @continue="onCelebrationContinue"
     />
+
+    <!-- Debug 菜单（仅 ?debug=1 挂载）：左下 ⚙ 设计元素预览面板 -->
+    <DebugMenu v-if="debugEnabled" @action="onDebugAction" />
   </div>
 </template>
 

@@ -71,6 +71,36 @@ export function ding() {
   }
 }
 
+/** 通关「登登登～」：上行琶音 do-mi-sol-do↑（C5→C6），四音错峰 110ms 依次点亮，
+ *  末音留长 + 叠一层泛音，收出「胜利感」。比 ding 更隆重，专给脚本通关这一下。 */
+export function fanfare() {
+  const c = ensure()
+  if (!c || !master) return
+  const t = c.currentTime
+  // C5 / E5 / G5 / C6 的上行琶音（Hz）；最后一音留长。
+  const notes = [523.25, 659.25, 783.99, 1046.5]
+  notes.forEach((freq, i) => {
+    const start = t + i * 0.11 // 错峰 110ms 依次点亮
+    const last = i === notes.length - 1
+    const dur = last ? 0.5 : 0.16 // 末音留长收尾
+    // 基音（triangle，柔和）+ 高八度泛音（轻，添亮）。
+    for (const [mult, vol] of [
+      [1, 0.5],
+      [2, 0.12],
+    ] as const) {
+      const osc = c.createOscillator()
+      osc.type = 'triangle'
+      osc.frequency.value = freq * mult
+      const gain = c.createGain()
+      gain.gain.setValueAtTime(vol, start)
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur)
+      osc.connect(gain).connect(master!)
+      osc.start(start)
+      osc.stop(start + dur + 0.02)
+    }
+  })
+}
+
 /** 场景开场「唰」：白噪声过带通滤波器，150ms 内中心频率 500→2200Hz 上扫（纸页翻过）。 */
 export function page() {
   const c = ensure()

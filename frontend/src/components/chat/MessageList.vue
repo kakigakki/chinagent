@@ -14,8 +14,10 @@ const props = withDefaults(
     messages: ChatMessage[]
     // 纠错卡：键是「用户消息在 messages 里的下标」。
     errorsByIndex?: Record<number, ErrorRecord[]>
+    // 已通关态：翻 true 时把 #footer（结算卡）滚进视野（纳入下面的滚动 key）。
+    cleared?: boolean
   }>(),
-  { errorsByIndex: () => ({}) },
+  { errorsByIndex: () => ({}), cleared: false },
 )
 
 // TransitionGroup 是组件：ref 拿到的是实例，用 $el 取回渲染出的 <main> DOM 元素喂给 useAutoScroll。
@@ -29,6 +31,7 @@ const scrollEl = computed<HTMLElement | null>(
 useAutoScroll(scrollEl, () => [
   props.messages.map((m) => (m.hidden ? '' : m.content)).join(''),
   Object.keys(props.errorsByIndex).length,
+  props.cleared, // 已通关翻 true → 滚到底把结算卡带进视野
 ])
 </script>
 
@@ -54,5 +57,7 @@ useAutoScroll(scrollEl, () => [
         :errors="errorsByIndex[i - 1]"
       />
     </template>
+    <!-- 底部具名插槽：已通关结算卡挂这里（滚动区内、消息之后）；平时空 div、零高度无害 -->
+    <div key="footer"><slot name="footer" /></div>
   </TransitionGroup>
 </template>

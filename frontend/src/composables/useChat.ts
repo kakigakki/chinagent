@@ -17,7 +17,7 @@ import { getHskLevel, setHskLevel as persistHskLevel } from '@/lib/hskLevel'
 import { autoRead } from '@/lib/prefs'
 // M4.4 音效（design §11）：beat 通过「叮」/ 场景开场「唰」。纯附加的出声副作用——
 // 不改本文件既有的任何状态语义（sfxOn 关 / autoplay 拦截时 sfx 内部静默跳过）。
-import { ding, page } from '@/lib/sfx'
+import { ding, fanfare, page } from '@/lib/sfx'
 import type { ChatMessage, ErrorRecord } from '@/types'
 
 // 脚本闯关庆祝的数据（通关时置位，驱动全屏庆祝浮层）。
@@ -56,6 +56,9 @@ export function useChat() {
   const scriptTitle = ref('')
   // 通关庆祝：全目标达成时置位一次（闸门），驱动 ScriptCelebration 全屏浮层；null = 无。
   const celebration = ref<Celebration | null>(null)
+  // 已通关态：点「继续」关掉浮层后**留在场景复习**中（true = 输入禁用 + 显示结算卡 + 舞台 happy）。
+  // 直到点「回到主界面」（backToMain）才真正退出。未通关时恒 false。
+  const cleared = ref(false)
 
   // 朗读能力（模块级单例）：speakAwaitStart 给「音声同步显示」用，
   // speak 给「开关是流式中途才打开的」旧行为兜底，stop 给切场景清场用。
@@ -209,7 +212,7 @@ export function useChat() {
   // 只在 goalsMet 首次全 true 时被调一次（celebration 置位后 send 里的守卫挡住重复）。
   function onScriptCleared(sid: string) {
     celebration.value = { scriptId: sid, title: scriptTitle.value, goals: [...goals.value] }
-    ding() // 通关的一声庆祝（音效关 / autoplay 拦截时静默）
+    fanfare() // 通关的上行琶音（比 beat 的 ding 更隆重；音效关 / autoplay 拦截时静默）
     completeScript(sid).catch(() => {
       /* 记录失败不影响庆祝体验，静默忽略 */
     })
@@ -227,6 +230,7 @@ export function useChat() {
     goalsMet.value = scriptGoals.map(() => false)
     scriptTitle.value = title
     celebration.value = null
+    cleared.value = false
     page() // 「唰」：翻开新场景的一页（点击触发的用户手势里——AudioContext 正好能唤醒）
     // 清场即 reveal 的等价操作：messages 整个清空，藏着的气泡（连同在途的 TTS 等待）
     // 一并消失，没有「文字被扣着」的残留。stopAudio 把 speaking 置空——旧场景在途的
@@ -247,14 +251,22 @@ export function useChat() {
     goalsMet.value = []
     scriptTitle.value = ''
     celebration.value = null
+    cleared.value = false
     stopAudio() // 同 startScript：停掉声音 + 让在途的自动朗读自弃，不在自由聊天里突然出声
     messages.value = [] // 藏着的气泡随整表清空消失——切场景 = 立即「显示」的等价物
     errorsByIndex.value = {}
     error.value = null
   }
 
-  // 通关庆祝「继续」：关掉庆祝浮层并退出场景（回自由聊天）。
+  // 通关庆祝「继续」：**只关庆祝浮层**，进入「已通关」态——留在场景（消息/舞台都不清），
+  // 输入禁用、显示结算卡、舞台 happy。真正退出走「回到主界面」（backToMain）。
   function dismissCelebration() {
+    celebration.value = null
+    cleared.value = true
+  }
+
+  // 已通关态「回到主界面」：真正退出场景，清空回自由聊天。
+  function backToMain() {
     exitScript()
   }
 
@@ -269,11 +281,14 @@ export function useChat() {
     errorsByIndex,
     goals,
     goalsMet,
+    scriptTitle,
     celebration,
+    cleared,
     send,
     startScript,
     exitScript,
     dismissCelebration,
+    backToMain,
     setHskLevel,
   }
 }
