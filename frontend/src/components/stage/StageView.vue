@@ -91,7 +91,7 @@ function toggleCollapsed() {
 <template>
   <section
     class="stage relative w-full overflow-hidden rounded-[var(--radius-card)] bg-[var(--paper-deep)] shadow-[var(--shadow-soft)] lg:h-full lg:rounded-none lg:shadow-none"
-    :class="collapsed ? 'h-24' : 'h-[40vh]'"
+    :class="collapsed ? 'h-24' : 'h-[30vh]'"
     :style="{ '--chara-accent': chara.accent }"
   >
     <!-- ══ 迷你条（<lg 且已折叠）：头像 + 一行台词 ══ -->
