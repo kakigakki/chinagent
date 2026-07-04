@@ -105,31 +105,30 @@ async function openWeakness() {
       />
 
       <!-- 选择面板 / 弱点面板 / 消息区 三选一（两个面板互斥，都关着才显示对话）。
-           面板切换纸片滑入（design §10：Transition name="paper" mode=out-in——旧纸抽走、新纸落下）。 -->
-      <Transition name="paper" mode="out-in">
-        <ScriptPicker
-          v-if="pickerOpen"
-          key="picker"
-          :scripts="scripts"
-          :loading="scriptsLoading"
-          :error="scriptsError"
-          @select="onSelect"
-          @cancel="pickerOpen = false"
-        />
-        <WeaknessPanel
-          v-else-if="weaknessOpen"
-          key="weakness"
-          :rows="weaknessRows"
-          :loading="weaknessLoading"
-          :error="weaknessError"
-          @close="weaknessOpen = false"
-        />
-        <MessageList v-else key="messages" :messages="messages" :errors-by-index="errorsByIndex">
-          <template #empty>
-            跟小梅说点什么吧，比如「你好，我想练习中文」——或点右上角「选择场景」开始引导练习。
-          </template>
-        </MessageList>
-      </Transition>
+           注：这里**不能**套 <Transition mode="out-in">——MessageList 的根是 <TransitionGroup>，
+           out-in 靠离场元素的 transitionend 触发进场，而这个信号被内层 TransitionGroup 吞掉，
+           导致面板永远切不出来（07-04 实战 bug）。面板滑入的锦上添花不值得赔上核心切换，
+           改回即时切换（M3 起一直好用的行为）；气泡/便签/舞台/音效动效不受影响。 -->
+      <ScriptPicker
+        v-if="pickerOpen"
+        :scripts="scripts"
+        :loading="scriptsLoading"
+        :error="scriptsError"
+        @select="onSelect"
+        @cancel="pickerOpen = false"
+      />
+      <WeaknessPanel
+        v-else-if="weaknessOpen"
+        :rows="weaknessRows"
+        :loading="weaknessLoading"
+        :error="weaknessError"
+        @close="weaknessOpen = false"
+      />
+      <MessageList v-else :messages="messages" :errors-by-index="errorsByIndex">
+        <template #empty>
+          跟小梅说点什么吧，比如「你好，我想练习中文」——或点右上角「选择场景」开始引导练习。
+        </template>
+      </MessageList>
 
       <!-- 对话错误横幅：SSE 中途出错 / 请求失败时显示；发起下一轮会自动清掉（runStream 里重置）
            M4.4 Step 3：裸红 Tailwind 类换 --warn tokens 便签风（全局最后一处裸色值） -->
