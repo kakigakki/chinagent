@@ -1,13 +1,16 @@
-// 卡通拟音（M4.4，design §11 / Q14）：Web Audio 代码合成——零资产、零版权、参数可调。
-// 三个音色对应三个仪式时刻（高频事件明确无声）：
-//   pop()  = 便签贴上的「啵」   （触发点：ErrorCardList 便签入场、胶带压上的瞬间）
-//   ding() = beat 通过的「叮～」 （触发点：useChat 里 beat_completed===true 推进指针处）
-//   page() = 场景开场的「唰」   （触发点：useChat 的 startScript）
+// 音效（M4.4 起）：两条路——**现成音频文件优先，合成音兜底**。
+//   放了 src/assets/sfx/<name>.{mp3,ogg,wav}（name ∈ fanfare/ding/paper/page/pop）→ 播文件；
+//   没放 → 回退下面的 Web Audio 合成实现（零资产、参数可调）。用户丢文件即生效、删掉即回退，零改代码。
+// 事件对应：
+//   fanfare() = 脚本通关（触发点：useChat onScriptCleared）
+//   ding()    = beat 通过（触发点：useChat beat_completed===true 推进指针处）
+//   paper()   = 错题便签贴上（触发点：ErrorCardList 便签入场、胶带压上的瞬间）
+//   page()    = 场景开场（触发点：useChat 的 startScript）
+//   pop()     = 备用（旧便签音，业务暂未使用）
 //
-// AudioContext 是模块级惰性单例：第一次要出声才 new（多半在用户手势里——startScript 是
-// 点击触发的）。浏览器 autoplay 策略下 ctx 可能是 suspended：尝试 resume，
-// 还不是 running 就**静默跳过**这一声——绝不报错、绝不打断界面（design 铁律）。
-// 总音量走一个 master GainNode（0.25）：想整体调响/调轻只动这一个数。
+// AudioContext 是模块级惰性单例：第一次要出声才 new（多半在用户手势里）。autoplay 策略下
+// ctx 可能 suspended：尝试 resume，还不是 running 就**静默跳过**这一声——绝不报错、不打断界面。
+// 文件与合成共用同一 AudioContext + master GainNode（0.25）+ sfxOn 开关：音量/静音一处统管。
 import { sfxOn } from '@/lib/prefs'
 
 let ctx: AudioContext | null = null
@@ -32,8 +35,56 @@ function ensure(): AudioContext | null {
   }
 }
 
+// ── 文件播放层：assets/sfx/<name>.{mp3,ogg,wav} 存在就播文件，否则回退合成 ──────────
+// 构建期扫描：把放进 assets/sfx/ 的音频按「去扩展名的文件名」映射成 URL。空 = 没放任何文件（现状）。
+const _sfxFiles = import.meta.glob('@/assets/sfx/*.{mp3,ogg,wav}', {
+  eager: true,
+  import: 'default',
+}) as Record<string, string>
+const _fileUrl: Record<string, string> = {}
+for (const [path, url] of Object.entries(_sfxFiles)) {
+  const base = path.split('/').pop()?.replace(/\.(mp3|ogg|wav)$/, '') ?? ''
+  if (base) _fileUrl[base] = url
+}
+// 解码缓存：首次触发某音效才 fetch + decodeAudioData，之后即时复用。
+const _bufCache: Record<string, AudioBuffer> = {}
+
+// 播一个已解码的 buffer（经 master gain，跟合成音同一音量/静音）。
+function _playBuffer(buf: AudioBuffer) {
+  const c = ensure()
+  if (!c || !master) return
+  const src = c.createBufferSource()
+  src.buffer = buf
+  src.connect(master)
+  src.start()
+}
+
+// 尝试用文件播放 name 对应的音效。返回是否「接管」：
+//   有文件（不管这次是否真出声）→ true（调用方不要再回退合成）；无文件 → false（回退合成）。
+function playFile(name: string): boolean {
+  const url = _fileUrl[name]
+  if (!url) return false // 没放这个文件 → 让调用方回退合成
+  const c = ensure()
+  if (!c) return true // sfx 关 / autoplay 未解锁：静默跳过，但仍算"文件版接管"（不回退合成）
+  const cached = _bufCache[name]
+  if (cached) {
+    _playBuffer(cached)
+  } else {
+    // 首次：拉同源打包资产 → 解码 → 缓存 → 播（略有首帧延迟，之后即时）。失败静默。
+    fetch(url)
+      .then((r) => r.arrayBuffer())
+      .then((ab) => c.decodeAudioData(ab))
+      .then((buf) => {
+        _bufCache[name] = buf
+        _playBuffer(buf)
+      })
+      .catch(() => {})
+  }
+  return true
+}
+
 /** 便签「啵」：正弦 300→150Hz 滑落 + 180ms 指数衰减（吸盘贴上的弹性，拉长给足回响）。 */
-export function pop() {
+function synthPop() {
   const c = ensure()
   if (!c || !master) return
   const t = c.currentTime
@@ -50,7 +101,7 @@ export function pop() {
 }
 
 /** beat 通过「叮～」：三角波 880Hz 基音 + 1320Hz 泛音，800ms 指数衰减（小铃铛余音拉长）。 */
-export function ding() {
+function synthDing() {
   const c = ensure()
   if (!c || !master) return
   const t = c.currentTime
@@ -73,7 +124,7 @@ export function ding() {
 
 /** 便签贴上「唰沙沙」：三粒短白噪声错峰叠出，中心频率推高（脆的纸嘶）+ 高通去掉低频闷音，
  *  纸张摩擦感更强烈。比 page 的「翻页唰」更碎更贴纸，专给错题便签落定这一下。 */
-export function paper() {
+function synthPaper() {
   const c = ensure()
   if (!c || !master) return
   const t = c.currentTime
@@ -109,7 +160,7 @@ export function paper() {
 
 /** 通关「登登登登～」：上行大三琶音 do-mi-sol-do-mi↑（C5→E6，5 音），错峰 120ms snappy 点亮，
  *  顶音上扬留长 + 叠两层泛音提亮，收出更欢快的「胜利感」。比 ding 更隆重，专给脚本通关这一下。 */
-export function fanfare() {
+function synthFanfare() {
   const c = ensure()
   if (!c || !master) return
   const t = c.currentTime
@@ -140,7 +191,7 @@ export function fanfare() {
 
 /** 场景开场「呼——」：白噪声过带通，300ms 内中心频率 300→900Hz 上扫，再串低通砍掉高频，
  *  收出一声更闷的翻页/掀页声（低频为主，不刺耳）。 */
-export function page() {
+function synthPage() {
   const c = ensure()
   if (!c || !master) return
   const t = c.currentTime
@@ -168,4 +219,23 @@ export function page() {
   src.connect(bp).connect(lp).connect(gain).connect(master)
   src.start(t)
   src.stop(t + dur)
+}
+
+// ── 公开分发器：文件优先、合成兜底 ────────────────────────────────────
+// 放了 assets/sfx/<name>.{mp3,ogg,wav} → 播文件；没放 → 回退上面的合成实现。
+// 调用方（ErrorCardList / useChat / DebugMenu）只认这 5 个名字，无需关心走文件还是合成。
+export function pop() {
+  if (!playFile('pop')) synthPop()
+}
+export function ding() {
+  if (!playFile('ding')) synthDing()
+}
+export function paper() {
+  if (!playFile('paper')) synthPaper()
+}
+export function fanfare() {
+  if (!playFile('fanfare')) synthFanfare()
+}
+export function page() {
+  if (!playFile('page')) synthPage()
 }
