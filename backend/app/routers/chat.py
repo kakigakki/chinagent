@@ -17,7 +17,7 @@ from sqlmodel import Session
 
 from app.db import get_session
 from app.llm import stream_reply
-from app.prompts import TUTOR_SYSTEM_PROMPT, build_review_section
+from app.prompts import TUTOR_SYSTEM_PROMPT, build_level_section, build_review_section
 from app.routers.deps import get_user_id
 from app.schemas.chat import ChatRequest
 from app.services import error_store
@@ -47,10 +47,9 @@ def chat_stream(
         if script:
             base = build_script_system_prompt(script, req.beat_index)
 
-    # M3.1：用户自报的 HSK 档位（前端 localStorage 存的），给升降档一个真实基准。
-    # 放在路由层拼（和下面的 review 小节同层）——它和"哪个场景"无关，自由聊天也要注入。
-    if req.hsk_level:
-        base += f"\n\n## 用户自报水平：HSK {req.hsk_level}（升降档以此为基准档）"
+    # M3.1：用户自报的 HSK 档位。07-04 补强：只给"HSK n"一个数字实测无效（模型
+    # 模仿 few-shot 的中级语感），现在注入的是分档的**具体行为约束**（prompts/level.py）。
+    base += build_level_section(req.hsk_level)
 
     # M3-c 检索回灌：捞该用户「到期该复习」的错误点（最多 3 条），拼一段「薄弱点复现」
     # 小节让小梅不动声色地再考一次——这就是"小梅记得你的错"的核心体验。

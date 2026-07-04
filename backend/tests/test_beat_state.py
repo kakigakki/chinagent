@@ -275,15 +275,19 @@ def test_chat_stream_uses_beat_pointer_and_hsk(client, captured_stream):
     system = captured_stream["system"]
     assert "## 当前节点（第 1/4 步）" in system
     assert "下单" not in system  # 第三节点不注入
-    assert "## 用户自报水平：HSK 3（升降档以此为基准档）" in system
+    assert "## 用户自报水平：HSK 3" in system
+    assert "中级" in system  # 3 落在中级档 → 注入的是分档行为约束，不再是孤零零一个数字
 
 
 def test_chat_stream_free_chat_with_hsk(client, captured_stream):
     post_chat(client, hsk_level=5)
 
-    # 自由聊天也注入 HSK；库是空的（无到期项）→ 除 HSK 小节外和原版逐字一致。
-    expected = TUTOR_SYSTEM_PROMPT + "\n\n## 用户自报水平：HSK 5（升降档以此为基准档）"
+    # 自由聊天也注入 HSK；库是空的（无到期项）→ system = 原版 + level 小节，逐字可验。
+    from app.prompts import build_level_section
+
+    expected = TUTOR_SYSTEM_PROMPT + build_level_section(5)
     assert captured_stream["system"] == expected
+    assert "高级" in captured_stream["system"]  # 5 落在高级档
 
 
 def test_chat_stream_without_new_fields_is_untouched(client, captured_stream):
