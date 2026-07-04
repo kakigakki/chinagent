@@ -19,8 +19,10 @@ const props = withDefaults(
 
 const scrollEl = ref<HTMLElement | null>(null)
 // 监听消息内容 + 纠错卡数量：流式增长或卡片出现时都滚到底。
+// hidden 的消息按空串计（07-04）：藏着时 content 再涨也不引起滚动（画面上没变化），
+// reveal 的瞬间字符串突变 → 触发一次滚动，把刚亮出来的全文滚进视野。
 useAutoScroll(scrollEl, () => [
-  props.messages.map((m) => m.content).join(''),
+  props.messages.map((m) => (m.hidden ? '' : m.content)).join(''),
   Object.keys(props.errorsByIndex).length,
 ])
 </script>

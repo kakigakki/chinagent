@@ -5,6 +5,10 @@
 export interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
+  // 自动朗读的「音声同步显示」：true = 内容暂不渲染（气泡显示打字指示器），
+  // 等 TTS 音频真正开始播放的瞬间才翻成 false 亮出全文。content 照常累积，数据不丢。
+  // 纯前端展示状态：发请求前会被剥掉（payload 只取 role/content），不会传给后端。
+  hidden?: boolean
 }
 
 // ── 拼音标注（M3.5，对应后端 schemas/speech.py 的 PinyinToken）────

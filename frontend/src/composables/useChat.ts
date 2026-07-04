@@ -4,12 +4,21 @@
 // M1：支持「场景脚本模式」——带 script_id，由小梅按脚本扮演角色、主动开场。
 // M3.1：beat 指针由这里持有（后端无状态）——startScript 归零、detect 判定完成就 +1、
 //       随两个请求往返；外加用户自报的 HSK 档位（localStorage 持久化）。
+// 07-04：自动朗读的「音声同步显示」——autoRead 开着时新气泡先 hidden（显示打字指示器），
+//        流式结束拉 TTS，音频真正响起的瞬间才 reveal 全文。触发点从 App.vue 的
+//        watch(isLoading) 迁到这里：需要拿到具体消息对象和精确时机，watch 隔靴搔痒。
 
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { streamChat } from '@/api/chatApi'
 import { detectErrors } from '@/api/errorApi'
+import { useAudio } from '@/composables/useAudio'
 import { getHskLevel, setHskLevel as persistHskLevel } from '@/lib/hskLevel'
+import { autoRead } from '@/lib/prefs'
 import type { ChatMessage, ErrorRecord } from '@/types'
+
+// [DONE] 之后等 TTS 的保险丝：超过这个时长音频还没响，就先把文字亮出来
+// （音频到了再响，不同步就不同步了）——文字绝不被扣成人质。
+const REVEAL_FUSE_MS = 8000
 
 export function useChat() {
   const messages = ref<ChatMessage[]>([])
@@ -27,16 +36,48 @@ export function useChat() {
   // 例：errorsByIndex[3] = 第 3 条消息（某条用户发言）的纠错卡数据。
   const errorsByIndex = ref<Record<number, ErrorRecord[]>>({})
 
+  // 朗读能力（模块级单例）：speakAwaitStart 给「音声同步显示」用，
+  // speak 给「开关是流式中途才打开的」旧行为兜底，stop 给切场景清场用。
+  const { speak, speakAwaitStart, stop: stopAudio } = useAudio()
+
   // 顶部栏的 HSK 下拉改动时调用：更新状态 + 持久化，下一次请求即生效。
   function setHskLevel(level: number | null) {
     hskLevel.value = level
     persistHskLevel(level)
   }
 
+  // reveal 的**唯一出口**：把隐藏的气泡亮出来。幂等（已显示的再调无副作用）。
+  // 收消息对象而非下标——catch 里可能 splice、切场景会整清 messages，下标会漂，
+  // 对象引用不会（对旧对象 reveal 顶多空操作，绝不误伤新消息）。
+  function reveal(msg: ChatMessage) {
+    if (msg.hidden) msg.hidden = false
+  }
+
+  // fallback：等待期间用户把 autoRead 关掉 → 立即显示所有还藏着的气泡
+  // （不管是流式中还是等 TTS 中，关开关 = 「我要看字」，马上给）。
+  watch(autoRead, (on) => {
+    if (!on) messages.value.forEach(reveal)
+  })
+
+  // 音声同步显示的收尾：拉 TTS → 音频真正开始播放的瞬间 reveal。
+  // 不 await（调用方 fire-and-forget）：等待期不阻塞 isLoading / 输入框。
+  // 保险丝：REVEAL_FUSE_MS 内音频没响就先亮文字；正常路径 reveal 时把保险丝拆掉。
+  function autoSpeakThenReveal(msg: ChatMessage) {
+    const fuse = setTimeout(() => reveal(msg), REVEAL_FUSE_MS)
+    // speakAwaitStart 三种收尾（播放开始 / TTS 失败转浏览器兜底 / autoplay 被拒静默放弃）
+    // 都 resolve，统一走 reveal；finally 双保险，确保保险丝一定被清。
+    speakAwaitStart(msg.content).finally(() => {
+      clearTimeout(fuse)
+      reveal(msg)
+    })
+  }
+
   // 核心：把一组 payload 发给后端，并把流式回复逐字填进新的助手气泡。
   // payload 不一定等于界面上的 messages（开场种子消息只进 payload、不显示）。
   async function runStream(payload: ChatMessage[]) {
-    messages.value.push({ role: 'assistant', content: '' })
+    // autoRead 开着 → 气泡先藏着（渲染打字指示器），content 照常累积；关着 → 打字机流式照旧。
+    const msg: ChatMessage = { role: 'assistant', content: '', hidden: autoRead.value }
+    messages.value.push(msg)
     const idx = messages.value.length - 1
     isLoading.value = true
     error.value = null
@@ -55,14 +96,32 @@ export function useChat() {
         // 对话历史回灌给 LLM，污染后续上下文。
         onError: (message) => {
           error.value = message
+          reveal(msg) // fallback：出错了就别藏了，已收到的部分文字立即显示
         },
       })
+      // 流式收尾（正常收到 [DONE]，onError 没触发）：自动朗读在这里接手。
+      if (!error.value && msg.content) {
+        if (msg.hidden && autoRead.value) {
+          // 主路径：藏着 + 开关还开着 → 拉 TTS，音频响起瞬间 reveal（带 8 秒保险丝）。
+          autoSpeakThenReveal(msg)
+        } else if (!msg.hidden && autoRead.value) {
+          // 开关是流式中途才打开的（气泡没藏、文字已可见）：维持旧行为直接朗读，无同步可言。
+          speak(msg.content)
+        } else {
+          // 开关中途被关（watch 已 reveal，这里是幂等兜底）。
+          reveal(msg)
+        }
+      } else {
+        reveal(msg) // 空内容等边角：不管怎样都不许藏着
+      }
     } catch (e) {
       // 请求整体失败（后端没起、网络断等）：同样只进独立 error 状态（App.vue 的错误横幅），
       // **不写进 assistant 气泡**——以前写进气泡的报错文案会随下一轮历史回灌给 LLM。
       error.value = `${e instanceof Error ? e.message : String(e)}（检查：后端起了吗？.env 里填 API Key 了吗？）`
       // 一个字都没收到的空气泡没有存在意义，删掉（只删末尾这条，前面消息下标不受影响）。
       if (messages.value[idx].content === '') messages.value.splice(idx, 1)
+      // 收到一半的（比如流中途网络断了 read() 抛错）：立即显示已有部分，文字不当人质。
+      else reveal(msg)
     } finally {
       isLoading.value = false
     }
@@ -108,6 +167,10 @@ export function useChat() {
     if (isLoading.value) return
     scriptId.value = id
     beatIndex.value = 0 // M3.1：从第 1 个节点（下标 0）开始
+    // 清场即 reveal 的等价操作：messages 整个清空，藏着的气泡（连同在途的 TTS 等待）
+    // 一并消失，没有「文字被扣着」的残留。stopAudio 把 speaking 置空——旧场景在途的
+    // TTS fetch 回来后会发现自己被顶掉（speaking !== 自己），放弃播放，不会串到新场景出声。
+    stopAudio()
     messages.value = []
     errorsByIndex.value = {} // 换场景清空旧的纠错卡
     const seed: ChatMessage[] = [{ role: 'user', content: '（请开始这个场景，按你的角色主动开场。）' }]
@@ -118,7 +181,8 @@ export function useChat() {
   function exitScript() {
     scriptId.value = null
     beatIndex.value = null // 指针一并清掉，自由聊天不带
-    messages.value = []
+    stopAudio() // 同 startScript：停掉声音 + 让在途的自动朗读自弃，不在自由聊天里突然出声
+    messages.value = [] // 藏着的气泡随整表清空消失——切场景 = 立即「显示」的等价物
     errorsByIndex.value = {}
     error.value = null
   }

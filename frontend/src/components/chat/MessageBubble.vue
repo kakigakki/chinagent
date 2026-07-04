@@ -7,6 +7,9 @@
 //   注音只能按纯文本逐字对齐。可接受：M2.9 后 prompt 已禁掉加粗/列表，小梅的回复
 //   基本是纯口语文本，实际损失≈0（万一带了 markdown 标记，也只是原样显示）。
 // - AI 气泡右下角🔊朗读按钮：走 /tts，失败兜底浏览器 speechSynthesis（useAudio 内部处理）。
+//
+// 07-04 音声同步显示：message.hidden 时（自动朗读开着、音频还没响）不渲染正文和 🔊，
+// 只显示"正在说话"打字指示器（daisyUI 的 loading-dots 三点动画）——文字与声音同时登场。
 import { computed } from 'vue'
 import PinyinText from '@/components/PinyinText.vue'
 import { useAudio } from '@/composables/useAudio'
@@ -38,7 +41,9 @@ function toggleSpeak() {
     </div>
     <!-- AI：markdown 渲染后的 HTML（markdown-it 已转义原始 HTML，安全）；拼音模式下换注音 -->
     <div v-else class="chat-bubble">
-      <template v-if="message.content">
+      <!-- 音声同步显示：藏着的消息只给"正在说话"三点动画，正文和 🔊 都不渲染 -->
+      <span v-if="message.hidden" class="loading loading-dots loading-sm opacity-70" />
+      <template v-else-if="message.content">
         <PinyinText v-if="pinyinOn" :text="message.content" />
         <div v-else class="markdown-body" v-html="html" />
         <!-- 朗读按钮：气泡内右下角一枚小图标，播放中变 ⏹ -->

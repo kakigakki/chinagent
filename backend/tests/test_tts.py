@@ -16,8 +16,16 @@ from app.services import tts
 
 
 @pytest.fixture(autouse=True)
-def clear_tts_cache():
-    """每个测试前后清空 lru_cache——缓存是进程级的，不清会让测试互相污染。"""
+def clear_tts_cache(monkeypatch):
+    """每个测试前后清空 lru_cache——缓存是进程级的，不清会让测试互相污染。
+
+    同时把 provider 钉死成 openai：开发者本地 .env 可能设了 TTS_PROVIDER=azure，
+    不钉死的话 monkeypatch 打在 openai 分支上、请求却走 azure 分支 → **真调外部 API**。
+    测试必须与本地环境无关（azure 分支的测试自己再改回 azure）。
+    """
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "tts_provider", "openai")
     tts._synthesize_cached.cache_clear()
     yield
     tts._synthesize_cached.cache_clear()
@@ -142,3 +150,32 @@ def test_azure_without_credentials_returns_502(client, monkeypatch):
     monkeypatch.setattr(settings, "azure_speech_region", None)
 
     assert client.post("/tts", json={"text": "你好"}).status_code == 502
+
+
+# ── 5. emoji 剥离（07-04）：不念表情、缓存键归一、纯表情 502 ──────────────
+def test_emoji_stripped_and_cache_normalized(client, monkeypatch):
+    """emoji 被剥掉才合成；只差 emoji 的两句话共用同一条缓存。"""
+    seen = []
+
+    def fake_synthesize(text: str) -> bytes:
+        seen.append(text)
+        return b"mp3"
+
+    monkeypatch.setattr(tts, "_synthesize_openai", fake_synthesize)
+
+    client.post("/tts", json={"text": "你好呀😄！"})
+    client.post("/tts", json={"text": "你好呀✨！"})  # 剥完同文 → 缓存命中
+    assert seen == ["你好呀！"]  # 只真合成一次，且送去合成的文本不含 emoji
+
+
+def test_pure_emoji_returns_502(client, monkeypatch):
+    """纯表情消息：没有可朗读内容 → 502（合成函数零调用，不白花钱）。"""
+    calls = {"n": 0}
+
+    def fake_synthesize(text: str) -> bytes:
+        calls["n"] += 1
+        return b"x"
+
+    monkeypatch.setattr(tts, "_synthesize_openai", fake_synthesize)
+    assert client.post("/tts", json={"text": "😄🎉❤️"}).status_code == 502
+    assert calls["n"] == 0

@@ -1,16 +1,14 @@
 <script setup lang="ts">
 // 根组件：只做「布局 + 状态编排」，UI 细节都拆进了 components/。
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { fetchMyErrors } from '@/api/errorApi'
 import ChatHeader from '@/components/chat/ChatHeader.vue'
 import ChatInput from '@/components/chat/ChatInput.vue'
 import MessageList from '@/components/chat/MessageList.vue'
 import WeaknessPanel from '@/components/error/WeaknessPanel.vue'
 import ScriptPicker from '@/components/script/ScriptPicker.vue'
-import { useAudio } from '@/composables/useAudio'
 import { useChat } from '@/composables/useChat'
 import { useScripts } from '@/composables/useScripts'
-import { autoRead } from '@/lib/prefs'
 import type { Script, StoredErrorOut } from '@/types'
 
 const {
@@ -32,16 +30,9 @@ const { scripts, loading: scriptsLoading, error: scriptsError, load } = useScrip
 // 进页面就把脚本列表拉好（选择面板要用）。
 onMounted(load)
 
-// 自动朗读（M3.5，默认关）：isLoading 的 true→false 沿 = 一轮流式回复刚结束。
-// 只在「开关开着 + 没出错（error 横幅未出现，回复是完整的）+ 最后一条是非空 assistant」
-// 时朗读——正在流式时（isLoading 还是 true）绝不会触发。场景开场种子的回复同样适用。
-const { speak } = useAudio()
-watch(isLoading, (now, prev) => {
-  if (!(prev && !now)) return // 只认 true→false 沿
-  if (!autoRead.value || error.value) return
-  const last = messages.value[messages.value.length - 1]
-  if (last?.role === 'assistant' && last.content) speak(last.content)
-})
+// 自动朗读的触发点（原来是这里的一个 watch(isLoading)）已迁进 useChat 的 runStream
+// 收尾处：07-04 的「音声同步显示」需要拿到具体消息对象和音频开始的精确时机，
+// watch isLoading 的 true→false 沿只能猜「最后一条」，隔靴搔痒。App.vue 不再管朗读。
 
 // 场景选择面板是否打开。
 const pickerOpen = ref(false)

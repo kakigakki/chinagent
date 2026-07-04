@@ -15,8 +15,30 @@
 """
 
 import functools
+import re
 
 from app.core.config import settings
+
+# 朗读前剥掉"非语音字符"（07-04）：emoji 会被 TTS 念出来（"笑脸绘文字"之类），很出戏。
+# 前端已剥一层，这里是防御性的第二道（CLI 等其它调用方也受益），并让缓存键归一
+# （「你好😄」「你好✨」→ 同一条缓存）。Python 标准库 re 不支持 \p{...} Unicode 属性，
+# 所以用显式区段：emoji 本体 + 杂项/装饰符号 + 星星箭头 + 国旗对 + 变体选择符 + 零宽连接符。
+_NON_SPEECH = re.compile(
+    "["
+    "\U0001f000-\U0001faff"  # 麻将牌 ~ 扩展象形补充（绝大多数 emoji 本体）
+    "\u2600-\u27bf"  # 杂项符号 + 装饰符号（☀ ✨ ❤ ♪ 等）
+    "\u2b00-\u2bff"  # ⭐ ⬆ 等
+    "\U0001f1e6-\U0001f1ff"  # 区域指示符（国旗是它成对组成的）
+    "\ufe00-\ufe0f"  # 变体选择符（把普通字符 emoji 化的后缀，不可见）
+    "\u200d"  # 零宽连接符（组合 emoji 的胶水，不可见——所以必须写转义，别用字面字符）
+    "]+"
+)
+
+
+def _strip_non_speech(text: str) -> str:
+    """去掉 emoji 等不该被念出来的字符，收拢剥离后残留的连续空格。"""
+    return re.sub(r" {2,}", " ", _NON_SPEECH.sub("", text)).strip()
+
 
 # 请求超时（秒），同 llm/client.py 的惯例：SDK 默认超时太长，网络卡住会占着连接干等。
 _TIMEOUT_SECONDS = 60.0
@@ -96,5 +118,12 @@ def _synthesize_cached(text: str) -> bytes:
 
 
 def synthesize(text: str) -> bytes:
-    """把一句文本合成为 mp3 字节。业务代码的唯一入口，不感知供应商与缓存。"""
-    return _synthesize_cached(text)
+    """把一句文本合成为 mp3 字节。业务代码的唯一入口，不感知供应商与缓存。
+
+    先剥非语音字符再进缓存——剥离后的文本才是缓存键（emoji 不同的同一句话共用缓存）。
+    剥完空了（纯表情输入）直接报错：让路由转 502，别白花一次合成调用。
+    """
+    clean = _strip_non_speech(text)
+    if not clean:
+        raise ValueError("剥离表情符号后没有可朗读的文本")
+    return _synthesize_cached(clean)

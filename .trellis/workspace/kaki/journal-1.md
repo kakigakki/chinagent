@@ -43,3 +43,8 @@
 - 小梅に声（gpt-4o-mini-tts/alloy、lru_cache、502→ブラウザ speechSynthesis 兜底）と読み仮名（pypinyin 構造対齐、銀行→háng/一行→xíng の多音字も詞庫で正解）。実合成を人耳確認済み。
 - provider 抽象を llm.py から複用（tts_provider 鈎子）——「抽象を一度作れば横展開は安い」を体感する里程碑。
 - 設計外の学び：pypinyin は連続非漢字を1項に併合＝下標対応不可、実測してから対齐実装（憶測で書かない）。流式中の PinyinText は防抖必須。
+
+## 2026-07-04 自動朗読既定オン + 音声同期表示 + emoji 剥離（完了）
+- UX 転換：文字は音声の再生開始と同時に出現（真人が話す感覚）。人質防止の fallback 5 本（失敗/8秒ヒューズ/autoplay 拒否/SSE error/場面切替）。
+- emoji を TTS が「笑顔の絵文字」と読む問題 → 前後端双層剥離 + キャッシュ鍵正規化。
+- 隠れた収穫：ローカル .env が azure の時、既存テストが真の Azure API を叩いていた——fixture で provider 釘死。「テストは環境無関」の実地教訓。
