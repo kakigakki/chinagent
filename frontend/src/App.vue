@@ -3,6 +3,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { fetchMyErrors } from '@/api/errorApi'
 import { listVocab } from '@/api/vocabApi'
+import AssessBanner from '@/components/chat/AssessBanner.vue'
 import ChatHeader from '@/components/chat/ChatHeader.vue'
 import ChatInput from '@/components/chat/ChatInput.vue'
 import MessageList from '@/components/chat/MessageList.vue'
@@ -10,6 +11,7 @@ import WeaknessPanel from '@/components/error/WeaknessPanel.vue'
 import ScriptPicker from '@/components/script/ScriptPicker.vue'
 import StageView from '@/components/stage/StageView.vue'
 import VocabPanel from '@/components/vocab/VocabPanel.vue'
+import { useAssess } from '@/composables/useAssess'
 import { useChat } from '@/composables/useChat'
 import { useScripts } from '@/composables/useScripts'
 import { deleteScript, saveScript } from '@/api/scriptApi'
@@ -30,6 +32,24 @@ const {
   setHskLevel,
 } = useChat()
 const { scripts, loading: scriptsLoading, error: scriptsError, load, reload } = useScripts()
+
+// M5 Part C：把水平测评单例接上当前对话与 setHskLevel（估档只读 messages、结果经
+// setHskLevel 同步下拉/请求）。userMessageCount / result 供 onboarding 横幅判断显隐。
+const { wire: wireAssess, userMessageCount, result: assessResult } = useAssess()
+wireAssess(messages, setHskLevel)
+
+// onboarding 横幅显隐：还没设过档位 + 已聊 ≥3 句 → 邀请测评；估出结果后（assessResult 有值）
+// 继续显示「你大概是 HSK n」直到用户「知道了」（dismissAssessBanner 撤下）。
+const assessBannerDismissed = ref(false)
+const showAssessBanner = computed(
+  () =>
+    !assessBannerDismissed.value &&
+    ((hskLevel.value === null && userMessageCount.value >= 3) || assessResult.value !== null),
+)
+// 注：面板打开时整个对话视图（含横幅）已被 v-else 关掉，无需在这里再判面板。
+function dismissAssessBanner() {
+  assessBannerDismissed.value = true
+}
 
 // 进页面就把脚本列表拉好（选择面板要用）。
 onMounted(load)
@@ -205,11 +225,17 @@ async function loadVocab() {
         @close="vocabOpen = false"
         @changed="loadVocab"
       />
-      <MessageList v-else :messages="messages" :errors-by-index="errorsByIndex">
-        <template #empty>
-          跟小梅说点什么吧，比如「你好，我想练习中文」——或点右上角「选择场景」开始引导练习。
-        </template>
-      </MessageList>
+      <!-- 对话视图（三个面板都关着）：onboarding 水平测评横幅（M5 Part C）浮在消息区上方 + 消息列表。
+           横幅仅在「没设过档位且聊够 3 句」或「刚估出结果待确认」时出现；点「估一下」估当前对话
+           → setHskLevel 同步 → 展示 HSK n → 「知道了」撤下。 -->
+      <template v-else>
+        <AssessBanner v-if="showAssessBanner" @done="dismissAssessBanner" />
+        <MessageList :messages="messages" :errors-by-index="errorsByIndex">
+          <template #empty>
+            跟小梅说点什么吧，比如「你好，我想练习中文」——或点右上角「选择场景」开始引导练习。
+          </template>
+        </MessageList>
+      </template>
 
       <!-- 对话错误横幅：SSE 中途出错 / 请求失败时显示；发起下一轮会自动清掉（runStream 里重置）
            M4.4 Step 3：裸红 Tailwind 类换 --warn tokens 便签风（全局最后一处裸色值） -->
