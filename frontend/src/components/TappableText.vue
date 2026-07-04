@@ -15,6 +15,7 @@ import { ref, watch } from 'vue'
 import { addVocab } from '@/api/vocabApi'
 import { define, segment } from '@/api/translateApi'
 import { pinyinOn } from '@/lib/prefs'
+import { t } from '@/lib/i18n'
 import type { SegmentToken, WordDef } from '@/types'
 
 const props = defineProps<{ text: string }>()
@@ -104,7 +105,7 @@ async function onAddVocab() {
       <span
         v-if="tok.py"
         class="tap-word cursor-pointer rounded"
-        :title="`「${tok.t}」の意味を調べる`"
+        :title="t('chat.lookupToken', { w: tok.t })"
         @click="onTapWord(tok.t, $event)"
       >
         <ruby v-if="pinyinOn"
@@ -121,8 +122,8 @@ async function onAddVocab() {
 
   <!-- 查义弹层：原生 popover，定位由 onTapWord 手摆（不加常开 display） -->
   <div :id="popId" ref="popEl" popover class="def-pop fixed m-0 inset-auto w-[min(16rem,80vw)] rounded-[var(--radius-card)] p-3">
-    <p v-if="defLoading" class="text-sm opacity-60">調べています…</p>
-    <p v-else-if="defError" class="text-sm text-warn">取得に失敗しました</p>
+    <p v-if="defLoading" class="text-sm opacity-60">{{ t('chat.defLoading') }}</p>
+    <p v-else-if="defError" class="text-sm text-warn">{{ t('chat.defFailed') }}</p>
     <template v-else-if="activeDef">
       <div class="mb-1 flex items-baseline gap-2">
         <span class="text-base font-semibold">{{ activeDef.word }}</span>

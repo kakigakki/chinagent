@@ -10,6 +10,7 @@ import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDots from '@/components/base/BaseDots.vue'
 import { activeCharacter } from '@/characters'
 import { useAssess } from '@/composables/useAssess'
+import { t } from '@/lib/i18n'
 
 const { active, running, error, question, index, result, submit, retry, apply, close } = useAssess()
 
@@ -55,24 +56,24 @@ function onKeydown(e: KeyboardEvent) {
           class="h-9 w-9 rounded-full border-[color:var(--matcha)] object-cover object-top"
           style="border-width: 1.5px"
         />
-        <span class="text-[0.95rem] font-semibold">小梅的水平小测</span>
+        <span class="text-[0.95rem] font-semibold">{{ t('assess.title') }}</span>
       </div>
 
       <!-- ① 出结果：定档 + 日语理由 + 采纳 / 关闭 -->
       <template v-if="result">
         <p class="leading-[1.7]">
-          我看你大概是 <b class="text-[var(--matcha)]">HSK {{ result.hsk_level }}</b> 哦～
+          {{ t('assess.resultPre') }} <b class="text-[var(--matcha)]">HSK {{ result.hsk_level }}</b> {{ t('assess.resultPost') }}
         </p>
         <p class="mt-1 text-[0.85rem] leading-relaxed text-[var(--ink-soft)]">{{ result.reason }}</p>
         <div class="mt-4 flex justify-end gap-2">
-          <BaseButton variant="ghost" size="sm" @click="close">再聊聊就好</BaseButton>
-          <BaseButton variant="primary" size="sm" @click="apply">设为我的水平</BaseButton>
+          <BaseButton variant="ghost" size="sm" @click="close">{{ t('assess.resultDismiss') }}</BaseButton>
+          <BaseButton variant="primary" size="sm" @click="apply">{{ t('assess.resultApply') }}</BaseButton>
         </div>
       </template>
 
       <!-- ② 提问中：进度 + 小梅的题（气泡）+ 作答框；提交失败时下方内联错误 -->
       <template v-else-if="question">
-        <div class="mb-1 text-[0.75rem] text-[var(--ink-soft)]">第 {{ index }} 题</div>
+        <div class="mb-1 text-[0.75rem] text-[var(--ink-soft)]">{{ t('assess.questionN', { n: index }) }}</div>
         <div class="assess-bubble rounded-[var(--radius-bubble)] rounded-bl-[6px] bg-[var(--paper-lite)] px-[0.9rem] py-[0.6rem] leading-[1.65]">
           <BaseDots v-if="running" class="opacity-70" />
           <span v-else>{{ question }}</span>
@@ -82,7 +83,7 @@ function onKeydown(e: KeyboardEvent) {
           v-model="answer"
           :disabled="running"
           rows="2"
-          placeholder="用中文回答小梅～（Enter 发送）"
+          :placeholder="t('assess.answerPlaceholder')"
           class="assess-input mt-3 w-full resize-none rounded-[var(--radius-btn)] px-3 py-2 text-[0.9rem] leading-[1.6] text-[var(--ink)] outline-none disabled:opacity-60"
           @keydown="onKeydown"
         ></textarea>
@@ -90,9 +91,9 @@ function onKeydown(e: KeyboardEvent) {
         <p v-if="error" class="mt-1 text-[0.8rem] text-[var(--warn)]">{{ error }}</p>
 
         <div class="mt-3 flex items-center justify-between">
-          <BaseButton variant="ghost" size="sm" @click="close">跳过测评</BaseButton>
+          <BaseButton variant="ghost" size="sm" @click="close">{{ t('assess.skip') }}</BaseButton>
           <BaseButton variant="primary" size="sm" :loading="running" :disabled="!answer.trim()" @click="onSubmit">
-            回答
+            {{ t('assess.answer') }}
           </BaseButton>
         </div>
       </template>
@@ -100,13 +101,13 @@ function onKeydown(e: KeyboardEvent) {
       <!-- ③ 加载中（还没拿到首题）/ 出错（开场就失败）：转圈 或 错误 + 重试 -->
       <template v-else>
         <div v-if="running" class="flex items-center gap-2 py-2 text-[var(--ink-soft)]">
-          <BaseDots /> <span class="text-[0.85rem]">小梅在想第一个问题…</span>
+          <BaseDots /> <span class="text-[0.85rem]">{{ t('assess.thinking') }}</span>
         </div>
         <template v-else>
-          <p class="text-[0.85rem] text-[var(--warn)]">{{ error || 'レベル診断を開始できませんでした。' }}</p>
+          <p class="text-[0.85rem] text-[var(--warn)]">{{ error || t('assess.startFailed') }}</p>
           <div class="mt-3 flex justify-end gap-2">
-            <BaseButton variant="ghost" size="sm" @click="close">关闭</BaseButton>
-            <BaseButton variant="outline" size="sm" @click="retry">重试</BaseButton>
+            <BaseButton variant="ghost" size="sm" @click="close">{{ t('common.close') }}</BaseButton>
+            <BaseButton variant="outline" size="sm" @click="retry">{{ t('common.retry') }}</BaseButton>
           </div>
         </template>
       </template>

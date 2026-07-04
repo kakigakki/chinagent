@@ -9,6 +9,7 @@ import ScriptCard from './ScriptCard.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import { generateScript } from '@/api/scriptApi'
+import { t } from '@/lib/i18n'
 import type { Script } from '@/types'
 
 const props = defineProps<{
@@ -70,7 +71,9 @@ async function onGenerate() {
   try {
     draft.value = await generateScript(desc, level.value)
   } catch (e) {
-    createError.value = `生成失败：${e instanceof Error ? e.message : String(e)}`
+    createError.value = t('script.generateFailed', {
+      msg: e instanceof Error ? e.message : String(e),
+    })
   } finally {
     busy.value = false
   }
@@ -88,17 +91,17 @@ async function onSave() {
     <!-- ── 列表视图 ── -->
     <template v-if="view === 'list'">
       <div class="mb-3 flex items-center justify-between">
-        <h2 class="font-hand text-lg font-semibold">选择一个练习场景</h2>
-        <BaseButton variant="ghost" size="xs" @click="$emit('cancel')">取消</BaseButton>
+        <h2 class="font-hand text-lg font-semibold">{{ t('script.pickerTitle') }}</h2>
+        <BaseButton variant="ghost" size="xs" @click="$emit('cancel')">{{ t('common.cancel') }}</BaseButton>
       </div>
 
       <!-- 自建入口 -->
       <BaseButton variant="outline" size="sm" class="mb-4 w-full" @click="openCreate">
-        ＋ 自己编一个场景
+        {{ t('script.create') }}
       </BaseButton>
 
-      <p v-if="loading" class="opacity-60">加载中…</p>
-      <p v-else-if="error" class="text-warn">加载脚本失败：{{ error }}（后端起了吗？）</p>
+      <p v-if="loading" class="opacity-60">{{ t('common.loading') }}</p>
+      <p v-else-if="error" class="text-warn">{{ t('script.loadFailed', { error }) }}</p>
 
       <div v-for="[lvl, items] in grouped" :key="lvl" class="mb-4">
         <h3 class="mb-2 text-sm font-bold opacity-70">HSK {{ lvl }}</h3>
@@ -118,23 +121,23 @@ async function onSave() {
     <!-- ── 创建视图（表单 or 预览） ── -->
     <template v-else>
       <div class="mb-3 flex items-center justify-between">
-        <h2 class="font-hand text-lg font-semibold">自己编一个场景</h2>
-        <BaseButton variant="ghost" size="xs" @click="backToList">返回</BaseButton>
+        <h2 class="font-hand text-lg font-semibold">{{ t('script.createTitle') }}</h2>
+        <BaseButton variant="ghost" size="xs" @click="backToList">{{ t('common.back') }}</BaseButton>
       </div>
 
       <!-- 表单态（还没生成草稿） -->
       <template v-if="!draft">
-        <label class="mb-1 block text-sm font-semibold opacity-80">想练什么场景？</label>
+        <label class="mb-1 block text-sm font-semibold opacity-80">{{ t('script.createPrompt') }}</label>
         <textarea
           v-model="description"
           rows="3"
           maxlength="200"
           class="create-input mb-3 w-full resize-none rounded-[var(--radius-card)] px-3 py-2 text-[var(--ink)]"
-          placeholder="例：在机场办登机手续"
+          :placeholder="t('script.createPlaceholder')"
         />
         <div class="mb-3 flex items-center gap-2">
-          <span class="text-sm opacity-70">难度</span>
-          <BaseSelect v-model="level" :options="HSK_OPTIONS" aria-label="选择 HSK 难度" />
+          <span class="text-sm opacity-70">{{ t('script.difficulty') }}</span>
+          <BaseSelect v-model="level" :options="HSK_OPTIONS" :aria-label="t('script.difficultyAria')" />
         </div>
 
         <p v-if="createError" class="error-note mb-3 px-3 py-2 text-sm">⚠️ {{ createError }}</p>
@@ -147,7 +150,7 @@ async function onSave() {
           :disabled="!description.trim()"
           @click="onGenerate"
         >
-          生成
+          {{ t('script.generate') }}
         </BaseButton>
       </template>
 
@@ -159,7 +162,7 @@ async function onSave() {
           <p class="mt-1 text-xs opacity-60">🎭 {{ draft.roles }}</p>
 
           <template v-if="draft.target_points.length">
-            <p class="mt-2 text-xs font-semibold opacity-70">练习点</p>
+            <p class="mt-2 text-xs font-semibold opacity-70">{{ t('script.targetPoints') }}</p>
             <div class="mt-1 flex flex-wrap gap-1">
               <span
                 v-for="(p, i) in draft.target_points"
@@ -171,7 +174,7 @@ async function onSave() {
           </template>
 
           <template v-if="draft.beats.length">
-            <p class="mt-2 text-xs font-semibold opacity-70">对话节点</p>
+            <p class="mt-2 text-xs font-semibold opacity-70">{{ t('script.beats') }}</p>
             <ol class="mt-1 list-decimal space-y-[0.15rem] pl-5 text-xs opacity-70">
               <li v-for="(b, i) in draft.beats" :key="i">{{ b.intent }}</li>
             </ol>
@@ -184,13 +187,13 @@ async function onSave() {
 
         <div class="flex flex-wrap gap-2">
           <BaseButton variant="primary" size="sm" :loading="busy" @click="onSave">
-            保存并使用
+            {{ t('script.saveAndUse') }}
           </BaseButton>
           <BaseButton variant="neutral" size="sm" :disabled="busy" @click="onGenerate">
-            重新生成
+            {{ t('script.regenerate') }}
           </BaseButton>
           <BaseButton variant="ghost" size="sm" :disabled="busy" @click="draft = null">
-            取消
+            {{ t('common.cancel') }}
           </BaseButton>
         </div>
       </template>

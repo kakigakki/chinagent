@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import BaseBadge from '@/components/base/BaseBadge.vue'
 import BaseCard from '@/components/base/BaseCard.vue'
 import { CATEGORY_EMOJI } from '@/constants/categories'
+import { t } from '@/lib/i18n'
 import type { Script } from '@/types'
 
 // timesCompleted：该脚本通关过几次（0 / undefined = 没通关过）。>0 显示「已通关 ✓」徽章。
@@ -34,7 +35,7 @@ const isCustom = computed(
               v-if="cleared"
               class="cleared-badge ml-1 inline-block rounded-full px-1.5 py-0.5 align-middle text-[0.62rem] font-normal"
             >
-              ✓ 已通关
+              ✓ {{ t('script.cleared') }}
             </span>
           </span>
           <div class="flex shrink-0 items-center gap-1">
@@ -44,8 +45,8 @@ const isCustom = computed(
               v-if="isCustom"
               type="button"
               class="del-btn inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-sm"
-              title="删除这个自定义脚本"
-              aria-label="删除这个自定义脚本"
+              :title="t('script.deleteCustom')"
+              :aria-label="t('script.deleteCustom')"
               @click.stop="$emit('delete', script.id)"
             >
               🗑

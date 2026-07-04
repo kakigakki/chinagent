@@ -2,6 +2,8 @@
 // 脚本任务清单（闯关目标）：脚本模式下浮在消息区上方的一张小卡。
 // 列出该脚本的用户可见小目标；对话中 AI 判官判定达成 → 对应项从空框翻成打勾（带动画）。
 // 纯展示：数据来自 useChat 的 goals / goalsMet（单调点亮），本组件不请求、不改状态。
+import { t } from '@/lib/i18n'
+
 defineProps<{
   goals: string[]
   met: boolean[]
@@ -10,7 +12,7 @@ defineProps<{
 
 <template>
   <div class="goals-card font-hand rounded-[var(--radius-card)] px-3 py-2 text-sm">
-    <div class="mb-1 text-[0.75rem] font-semibold text-[var(--ink-soft)]">任务</div>
+    <div class="mb-1 text-[0.75rem] font-semibold text-[var(--ink-soft)]">{{ t('script.goalsTitle') }}</div>
     <ul class="flex flex-col gap-1">
       <li v-for="(g, i) in goals" :key="i" class="flex items-center gap-2 leading-snug">
         <!-- 勾选框：未达成空框、达成打勾（打勾时一个小小的弹入动画） -->

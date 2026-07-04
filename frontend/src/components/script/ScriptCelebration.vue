@@ -6,6 +6,7 @@
 import { onMounted, ref } from 'vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import Confetti from '@/components/effects/Confetti.vue'
+import { t } from '@/lib/i18n'
 
 defineProps<{
   title: string
@@ -34,8 +35,8 @@ onMounted(() => {
       <div class="cel-badge mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full text-3xl">
         ⭐
       </div>
-      <h2 class="text-xl font-bold">太棒了，通关！🎉</h2>
-      <p class="mt-1 text-sm text-[var(--ink-soft)]">「{{ title }}」全部目标达成</p>
+      <h2 class="text-xl font-bold">{{ t('celebration.cleared') }}</h2>
+      <p class="mt-1 text-sm text-[var(--ink-soft)]">{{ t('celebration.allDone', { title }) }}</p>
 
       <!-- 达成的目标（全部打勾）：给用户一个「我做到了这些」的清点 -->
       <ul class="mt-4 flex flex-col gap-1.5 text-left">
@@ -56,7 +57,7 @@ onMounted(() => {
           class="mt-5 w-full"
           @click="emit('continue')"
         >
-          继续
+          {{ t('celebration.continue') }}
         </BaseButton>
       </Transition>
     </div>

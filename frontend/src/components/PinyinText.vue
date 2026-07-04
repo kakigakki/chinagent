@@ -6,6 +6,7 @@
 import { ref, watch } from 'vue'
 import { fetchPinyin } from '@/api/speechApi'
 import { useAudio } from '@/composables/useAudio'
+import { t } from '@/lib/i18n'
 import type { PinyinToken } from '@/types'
 
 const props = defineProps<{ text: string }>()
@@ -45,7 +46,7 @@ watch(
       <ruby
         v-if="tok.p"
         class="cursor-pointer rounded hover:bg-base-300/60"
-        :title="`点击朗读「${tok.t}」`"
+        :title="t('chat.readToken', { w: tok.t })"
         @click="speak(tok.t)"
         >{{ tok.t }}<rt class="select-none text-[0.6em] opacity-70">{{ tok.p }}</rt></ruby
       >

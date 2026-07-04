@@ -25,6 +25,7 @@ import { translate } from '@/api/translateApi'
 import BaseDots from '@/components/base/BaseDots.vue'
 import TappableText from '@/components/TappableText.vue'
 import { useAudio } from '@/composables/useAudio'
+import { t } from '@/lib/i18n'
 import type { ChatMessage } from '@/types'
 
 const props = defineProps<{ message: ChatMessage }>()
@@ -90,8 +91,8 @@ async function toggleTranslate() {
         <TappableText :text="message.content" />
         <!-- 「訳」整句翻译：默认收起，点开在正文下方显示日语译文（浅色小字块），可再点收起 -->
         <div v-if="showTrans" class="trans-box mt-1.5 rounded-[10px] px-2 py-1.5 text-[0.82rem] leading-relaxed">
-          <span v-if="transLoading" class="opacity-60">翻訳中…</span>
-          <span v-else-if="transError" class="text-warn">翻訳に失敗しました</span>
+          <span v-if="transLoading" class="opacity-60">{{ t('chat.translating') }}</span>
+          <span v-else-if="transError" class="text-warn">{{ t('chat.translateFailed') }}</span>
           <span v-else>{{ transText }}</span>
         </div>
         <!-- 右下角工具：訳 折叠翻译 + 🔊 朗读 -->
@@ -99,14 +100,14 @@ async function toggleTranslate() {
           <button
             class="icon-btn text-[0.8rem]"
             :class="{ 'icon-btn--on': showTrans }"
-            :title="showTrans ? '翻訳を閉じる' : '日本語に翻訳'"
+            :title="showTrans ? t('chat.translateClose') : t('chat.translateOpen')"
             @click="toggleTranslate"
           >
             訳
           </button>
           <button
             class="icon-btn"
-            :title="isSpeaking ? '停止朗读' : '朗读这条回复'"
+            :title="isSpeaking ? t('chat.stopSpeak') : t('chat.speak')"
             @click="toggleSpeak"
           >
             {{ isSpeaking ? '⏹' : '🔊' }}

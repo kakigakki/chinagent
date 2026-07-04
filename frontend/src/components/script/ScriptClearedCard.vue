@@ -3,6 +3,7 @@
 // 🎉「通关！」+ 达成的目标（全打勾）+「回到主界面」按钮。输入框此时已禁用，
 // 这张卡在视觉上接替了输入位置，给用户明确的下一步选择：留下复习 or 回主界面。
 import BaseButton from '@/components/base/BaseButton.vue'
+import { t } from '@/lib/i18n'
 
 defineProps<{
   title: string
@@ -14,8 +15,8 @@ const emit = defineEmits<{ back: [] }>()
 
 <template>
   <div class="cleared-card font-hand my-3 rounded-[var(--radius-card)] p-4 text-center">
-    <div class="text-lg font-bold">🎉 通关！</div>
-    <p class="mt-0.5 text-sm text-[var(--ink-soft)]">「{{ title }}」全部目标达成</p>
+    <div class="text-lg font-bold">{{ t('celebration.clearedShort') }}</div>
+    <p class="mt-0.5 text-sm text-[var(--ink-soft)]">{{ t('celebration.allDone', { title }) }}</p>
 
     <ul class="mx-auto mt-3 flex max-w-[280px] flex-col gap-1.5 text-left">
       <li v-for="(g, i) in goals" :key="i" class="flex items-center gap-2 text-sm">
@@ -26,8 +27,8 @@ const emit = defineEmits<{ back: [] }>()
       </li>
     </ul>
 
-    <p class="mt-3 text-xs text-[var(--ink-soft)]">可以继续在这个场景里复习，或回到主界面～</p>
-    <BaseButton variant="primary" size="sm" class="mt-2" @click="emit('back')">回到主界面</BaseButton>
+    <p class="mt-3 text-xs text-[var(--ink-soft)]">{{ t('celebration.reviewHint') }}</p>
+    <BaseButton variant="primary" size="sm" class="mt-2" @click="emit('back')">{{ t('celebration.backToMain') }}</BaseButton>
   </div>
 </template>
 

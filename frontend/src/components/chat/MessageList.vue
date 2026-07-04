@@ -6,6 +6,7 @@ import { computed, ref } from 'vue'
 import MessageBubble from './MessageBubble.vue'
 import ErrorCardList from '@/components/error/ErrorCardList.vue'
 import { useAutoScroll } from '@/composables/useAutoScroll'
+import { t } from '@/lib/i18n'
 import type { ChatMessage, ErrorRecord } from '@/types'
 import type { ComponentPublicInstance } from 'vue'
 
@@ -46,7 +47,7 @@ useAutoScroll(scrollEl, () => [
     class="paper-panel flex-1 overflow-y-auto p-4"
   >
     <p v-if="messages.length === 0" key="empty" class="mt-10 text-center opacity-50">
-      <slot name="empty">跟小梅说点什么吧～</slot>
+      <slot name="empty">{{ t('chat.empty') }}</slot>
     </p>
     <template v-for="(m, i) in messages" :key="`m${i}`">
       <MessageBubble :message="m" />

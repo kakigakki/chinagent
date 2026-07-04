@@ -11,7 +11,8 @@ import BaseBadge from '@/components/base/BaseBadge.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import PinyinText from '@/components/PinyinText.vue'
 import { useAudio } from '@/composables/useAudio'
-import { MASTERY_LABELS, MASTERY_ORDER, MASTERY_TONE } from '@/constants/errorTypes'
+import { MASTERY_ORDER, MASTERY_TONE } from '@/constants/errorTypes'
+import { t } from '@/lib/i18n'
 import type { MasteryState, VocabCandidate, VocabOut } from '@/types'
 
 const props = defineProps<{
@@ -121,15 +122,15 @@ async function onAddCandidate(c: VocabCandidate) {
 }
 
 function masteryLabel(state: MasteryState): string {
-  return MASTERY_LABELS[state]
+  return t('mastery.' + state)
 }
 </script>
 
 <template>
   <main class="paper-panel vocab-panel flex-1 overflow-y-auto p-4">
     <div class="mb-3 flex items-center justify-between">
-      <h2 class="font-hand text-lg font-semibold">📖 我的生词本 · 要学的新词</h2>
-      <BaseButton variant="ghost" size="xs" @click="$emit('close')">关闭</BaseButton>
+      <h2 class="font-hand text-lg font-semibold">📖 {{ t('vocab.title') }}</h2>
+      <BaseButton variant="ghost" size="xs" @click="$emit('close')">{{ t('common.close') }}</BaseButton>
     </div>
 
     <!-- 加词工具条：手动 input（回车提交）+ 让小梅推荐 -->
@@ -138,28 +139,28 @@ function masteryLabel(state: MasteryState): string {
         v-model="newWord"
         type="text"
         maxlength="20"
-        placeholder="输入一个中文词，加入生词本…"
+        :placeholder="t('vocab.inputPlaceholder')"
         class="vocab-input min-w-0 flex-1 appearance-none rounded-[var(--radius-btn)] bg-[var(--paper)] px-[0.7rem] py-[0.35rem] text-[0.9rem] leading-[1.4] text-[var(--ink)] shadow-[var(--shadow-soft)]"
         :disabled="adding"
         @keydown.enter="onAdd"
       />
-      <BaseButton variant="primary" size="sm" :loading="adding" @click="onAdd">加入</BaseButton>
-      <BaseButton variant="outline" size="sm" @click="onSuggest">让小梅推荐</BaseButton>
+      <BaseButton variant="primary" size="sm" :loading="adding" @click="onAdd">{{ t('vocab.add') }}</BaseButton>
+      <BaseButton variant="outline" size="sm" @click="onSuggest">{{ t('vocab.suggest') }}</BaseButton>
     </div>
 
     <!-- 操作错误（加/删失败）：小提示，不打断列表 -->
-    <p v-if="actionError" class="mb-2 text-xs text-warn">操作失败：{{ actionError }}</p>
+    <p v-if="actionError" class="mb-2 text-xs text-warn">{{ t('common.actionFailed') }}：{{ actionError }}</p>
 
     <!-- 推荐候选浮层：只展示，勾选「加入」才落库 -->
     <div v-if="suggestOpen" class="suggest-box mb-4 rounded-[var(--radius-card)] p-3 shadow-[var(--shadow-soft)]">
       <div class="mb-2 flex items-center justify-between">
-        <h3 class="text-sm font-bold opacity-70">小梅的推荐</h3>
-        <BaseButton variant="ghost" size="xs" @click="suggestOpen = false">收起</BaseButton>
+        <h3 class="text-sm font-bold opacity-70">{{ t('vocab.suggestTitle') }}</h3>
+        <BaseButton variant="ghost" size="xs" @click="suggestOpen = false">{{ t('vocab.collapse') }}</BaseButton>
       </div>
-      <p v-if="suggestLoading" class="py-2 text-sm opacity-60">小梅想想该给你推荐什么…</p>
-      <p v-else-if="suggestError" class="py-2 text-sm text-warn">推荐失败：{{ suggestError }}</p>
+      <p v-if="suggestLoading" class="py-2 text-sm opacity-60">{{ t('vocab.suggestLoading') }}</p>
+      <p v-else-if="suggestError" class="py-2 text-sm text-warn">{{ t('vocab.suggestFailed') }}：{{ suggestError }}</p>
       <p v-else-if="candidates.length === 0" class="py-2 text-sm opacity-60">
-        暂时没有新推荐——先把已有的生词练熟吧。
+        {{ t('vocab.suggestEmpty') }}
       </p>
       <div v-else class="grid gap-2">
         <div
@@ -177,25 +178,25 @@ function masteryLabel(state: MasteryState): string {
             :loading="addingWord === c.word"
             @click="onAddCandidate(c)"
           >
-            加入
+            {{ t('vocab.add') }}
           </BaseButton>
         </div>
       </div>
     </div>
 
-    <p v-if="loading" class="opacity-60">加载中…</p>
-    <p v-else-if="error" class="text-warn">加载失败：{{ error }}（后端起了吗？）</p>
+    <p v-if="loading" class="opacity-60">{{ t('common.loading') }}</p>
+    <p v-else-if="error" class="text-warn">{{ t('common.loadFailed') }}：{{ error }}{{ t('common.backendHint') }}</p>
 
     <!-- 空状态 -->
     <p v-else-if="rows.length === 0" class="py-8 text-center text-sm opacity-60">
-      生词本还空着——手动加一个词，或点「让小梅推荐」，之后小梅会在自由聊天里帮你自然地用上它们。
+      {{ t('vocab.empty') }}
     </p>
 
     <!-- 按掌握度分组（行入场 stagger：连续行号，30ms/行） -->
     <div v-for="group in grouped" :key="group.state" class="mb-4">
       <h3 class="mb-2 flex items-center gap-2 text-sm font-bold opacity-70">
         <BaseBadge :tone="MASTERY_TONE[group.state]">{{ masteryLabel(group.state) }}</BaseBadge>
-        <span class="opacity-60">{{ group.items.length }} 个</span>
+        <span class="opacity-60">{{ t('common.countItems', { n: group.items.length }) }}</span>
       </h3>
 
       <div class="grid gap-2">
@@ -216,20 +217,20 @@ function masteryLabel(state: MasteryState): string {
             v-if="row.mastery_state !== 'mastered'"
             class="remembered-btn ml-auto cursor-pointer whitespace-nowrap rounded-full px-[0.6rem] py-[0.2rem] text-[0.78rem] text-[var(--matcha)]"
             :disabled="reviewing === row.id"
-            title="我已经记住这个词了 —— 拉长复习间隔"
+            :title="t('vocab.rememberedHint')"
             @click="onReviewed(row.id)"
           >
-            ✓ 记住了
+            ✓ {{ t('vocab.remembered') }}
           </button>
           <button
             class="icon-btn"
             :class="row.mastery_state === 'mastered' ? 'ml-auto' : ''"
-            title="朗读这个词"
+            :title="t('vocab.readWord')"
             @click="speak(row.word)"
           >
             🔊
           </button>
-          <button class="icon-btn" title="从生词本删除" @click="onDelete(row.id)">🗑</button>
+          <button class="icon-btn" :title="t('vocab.deleteWord')" @click="onDelete(row.id)">🗑</button>
         </div>
       </div>
     </div>

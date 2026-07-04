@@ -3,6 +3,7 @@
 // 「寄出」邮戳（纸飞机）。textarea 用 defineModel 双向绑定。
 // Enter 发送、Shift+Enter 换行；发送后**保持输入框 focus**（不 blur，方便连着聊）。
 import { nextTick, onMounted, ref, watch } from 'vue'
+import { t } from '@/lib/i18n'
 
 const text = defineModel<string>({ required: true })
 // disabled：面板打开时禁用（不含 isLoading——回复中仍可继续打字，focus 不丢）。
@@ -55,14 +56,14 @@ function onKeydown(e: KeyboardEvent) {
       :disabled="disabled"
       rows="1"
       class="composer-input flex-1 resize-none overflow-y-hidden border-0 px-[0.55rem] py-[0.35rem] text-[var(--ink)]"
-      placeholder="用中文聊天（Enter 发送，Shift+Enter 换行）"
+      :placeholder="t('chat.placeholder')"
       @keydown="onKeydown"
     />
     <!-- 寄出邮戳：圆形抹茶按钮 + 纸飞机。空/回复中/面板开 → 禁用。 -->
     <button
       class="send-stamp inline-flex h-[2.4rem] w-[2.4rem] shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-[var(--matcha)] text-[#fffdf8] shadow-[var(--shadow-soft)]"
       :disabled="disabled || loading || !text.trim()"
-      :title="loading ? '小梅正在回复…' : '发送（Enter）'"
+      :title="loading ? t('chat.replying') : t('chat.send')"
       @click="doSend"
     >
       <span v-if="loading" class="send-spinner h-[1.05rem] w-[1.05rem] rounded-full" aria-hidden="true" />
@@ -72,7 +73,7 @@ function onKeydown(e: KeyboardEvent) {
           fill="currentColor"
         />
       </svg>
-      <span class="sr-only">发送</span>
+      <span class="sr-only">{{ t('chat.send') }}</span>
     </button>
   </footer>
 </template>

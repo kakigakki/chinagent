@@ -22,6 +22,7 @@ import { useChat } from '@/composables/useChat'
 import { useScripts } from '@/composables/useScripts'
 import { deleteScript, fetchCompletions, saveScript } from '@/api/scriptApi'
 import { debugEnabled } from '@/lib/debug'
+import { t } from '@/lib/i18n'
 import { ding, fanfare, page, paper } from '@/lib/sfx'
 import type { CharaState } from '@/characters'
 import type { ChatMessage, ErrorRecord, Script, StoredErrorOut, VocabOut } from '@/types'
@@ -350,17 +351,17 @@ async function loadVocab() {
           v-if="showAssessInvite"
           class="assess-invite font-hand flex items-center gap-3 px-3 py-2 text-sm"
         >
-          <span class="min-w-0 flex-1">要不要让小梅花一分钟，测测你的中文水平呀？</span>
+          <span class="min-w-0 flex-1">{{ t('app.assessInvite') }}</span>
           <BaseButton variant="ghost" size="xs" @click="assessInviteDismissed = true">
-            以后再说
+            {{ t('app.assessLater') }}
           </BaseButton>
-          <BaseButton variant="outline" size="sm" @click="startAssess">测一测</BaseButton>
+          <BaseButton variant="outline" size="sm" @click="startAssess">{{ t('app.assessStart') }}</BaseButton>
         </div>
         <!-- 脚本闯关任务清单：脚本模式且有目标时浮在消息区上方，随 AI 判官逐条点亮 -->
         <ScriptGoals v-if="scriptId && goals.length" :goals="goals" :met="goalsMet" />
         <MessageList :messages="messages" :errors-by-index="errorsByIndex" :cleared="cleared">
           <template #empty>
-            跟小梅说点什么吧，比如「你好，我想练习中文」——或点右上角「选择场景」开始引导练习。
+            {{ t('app.chatEmpty') }}
           </template>
           <!-- 已通关：底部结算卡（滚动区内）——🎉+达成目标+回到主界面 -->
           <template #footer>

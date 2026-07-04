@@ -15,6 +15,7 @@ import { activeCharacter, type CharaState } from '@/characters'
 import BaseBadge from '@/components/base/BaseBadge.vue'
 import BaseDots from '@/components/base/BaseDots.vue'
 import { useAudio } from '@/composables/useAudio'
+import { t } from '@/lib/i18n'
 import type { ChatMessage, Script } from '@/types'
 
 const props = defineProps<{
@@ -29,6 +30,9 @@ const props = defineProps<{
 }>()
 
 const chara = activeCharacter
+// 角色 tagline 走 i18n（名牌/迷你条渲染处）。key = character.<id>.tagline；
+// 名字 chara.name 是专名（小梅），保留原样不本地化。
+const charaTagline = computed(() => t('character.' + chara.value.id + '.tagline'))
 
 // ── 状态机：既有 refs 的纯映射 + 两层外部覆盖（debug 最高、happy 其次）──────
 const { speaking } = useAudio()
@@ -69,7 +73,9 @@ const subtitleText = computed(() => {
 const progressText = computed(() => {
   if (!props.activeScript || props.beatIndex == null) return null
   const total = props.activeScript.beats.length
-  return props.beatIndex >= total ? '收尾' : `第 ${props.beatIndex + 1}/${total} 步`
+  return props.beatIndex >= total
+    ? t('stage.wrapUp')
+    : t('stage.step', { i: props.beatIndex + 1, total })
 })
 
 // ── 背景层：约定路径解析 ─────────────────────────────────────
@@ -111,10 +117,10 @@ function toggleCollapsed() {
         <div class="font-hand text-sm font-bold">{{ chara.name }}</div>
         <p class="truncate text-sm" :style="{ color: 'var(--ink-soft)' }">
           <BaseDots v-if="subtitleWaiting" size="xs" class="opacity-70" />
-          <template v-else>{{ subtitleText || chara.tagline }}</template>
+          <template v-else>{{ subtitleText || charaTagline }}</template>
         </p>
       </div>
-      <button class="stage-btn cursor-pointer rounded-[var(--radius-btn)] border-0 bg-transparent px-[0.5rem] py-[0.15rem] text-[0.8rem] text-[var(--ink)]" title="展开舞台" @click="toggleCollapsed">▾ 展开</button>
+      <button class="stage-btn cursor-pointer rounded-[var(--radius-btn)] border-0 bg-transparent px-[0.5rem] py-[0.15rem] text-[0.8rem] text-[var(--ink)]" :title="t('stage.expand')" @click="toggleCollapsed">▾ {{ t('stage.expand') }}</button>
     </div>
 
     <!-- ══ 完整舞台（折叠时在 <lg 隐藏，桌面永远显示） ══ -->
@@ -166,7 +172,7 @@ function toggleCollapsed() {
         class="nameplate font-hand absolute left-3 top-3 rounded-[10px] bg-[var(--chara-accent)] px-3 py-1 text-[1rem] leading-[1.5] text-[#fffdf8] shadow-[var(--shadow-soft)]"
       >
         {{ chara.name }}
-        <span class="ml-[2px] text-[0.72rem] opacity-85">{{ chara.tagline }}</span>
+        <span class="ml-[2px] text-[0.72rem] opacity-85">{{ charaTagline }}</span>
       </div>
       <!-- [信息层] 场景名+进度徽章+折叠按钮。移动端右上；桌面端移到左侧（名牌下方），
            否则会被右边浮起的聊天纸面盖住。 -->
@@ -182,7 +188,7 @@ function toggleCollapsed() {
         </div>
         <button
           class="stage-btn cursor-pointer rounded-[var(--radius-btn)] border-0 bg-transparent px-[0.5rem] py-[0.15rem] text-[0.8rem] text-[var(--ink)] lg:hidden"
-          title="折叠舞台"
+          :title="t('stage.collapse')"
           @click="toggleCollapsed"
         >
           ▴

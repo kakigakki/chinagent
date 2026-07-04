@@ -6,12 +6,11 @@ import { reviewError } from '@/api/errorApi'
 import BaseBadge from '@/components/base/BaseBadge.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import {
-  ERROR_TYPE_LABELS,
   ERROR_TYPE_TONE,
-  MASTERY_LABELS,
   MASTERY_ORDER,
   MASTERY_TONE,
 } from '@/constants/errorTypes'
+import { t } from '@/lib/i18n'
 import type { MasteryState, StoredErrorOut } from '@/types'
 
 const props = defineProps<{ rows: StoredErrorOut[]; loading?: boolean; error?: string | null }>()
@@ -33,13 +32,13 @@ const grouped = computed(() => {
 function relativeReview(iso: string): string {
   const normalized = iso.endsWith('Z') || iso.includes('+') ? iso : `${iso}Z`
   const diffHours = (new Date(normalized).getTime() - Date.now()) / 3_600_000
-  if (diffHours <= 0) return '已到期'
-  if (diffHours < 24) return `${Math.max(1, Math.round(diffHours))} 小时后`
-  return `${Math.round(diffHours / 24)} 天后`
+  if (diffHours <= 0) return t('weakness.reviewDue')
+  if (diffHours < 24) return t('weakness.reviewHours', { n: Math.max(1, Math.round(diffHours)) })
+  return t('weakness.reviewDays', { n: Math.round(diffHours / 24) })
 }
 
 function masteryLabel(state: MasteryState): string {
-  return MASTERY_LABELS[state]
+  return t('mastery.' + state)
 }
 
 // ── 我会了（M4.7 R3 逃生阀）──────────────────────────────────────────
@@ -65,26 +64,26 @@ async function onReviewed(id: number) {
 <template>
   <main class="paper-panel flex-1 overflow-y-auto p-4">
     <div class="mb-3 flex items-center justify-between">
-      <h2 class="font-hand text-lg font-semibold">我的弱点 · 小梅记得的错</h2>
-      <BaseButton variant="ghost" size="xs" @click="$emit('close')">关闭</BaseButton>
+      <h2 class="font-hand text-lg font-semibold">{{ t('weakness.title') }}</h2>
+      <BaseButton variant="ghost" size="xs" @click="$emit('close')">{{ t('common.close') }}</BaseButton>
     </div>
 
-    <p v-if="loading" class="opacity-60">加载中…</p>
-    <p v-else-if="error" class="text-warn">加载失败：{{ error }}（后端起了吗？）</p>
+    <p v-if="loading" class="opacity-60">{{ t('common.loading') }}</p>
+    <p v-else-if="error" class="text-warn">{{ t('common.loadFailed') }}：{{ error }}{{ t('common.backendHint') }}</p>
 
     <!-- 空状态：还没有任何错误记录 -->
     <p v-else-if="rows.length === 0" class="py-8 text-center text-sm opacity-60">
-      还没有记录——跟小梅多聊几句，她会悄悄记下你的薄弱点，并在之后的对话里帮你巩固。
+      {{ t('weakness.empty') }}
     </p>
 
     <!-- 操作错误（「我会了」失败）：小提示，不打断列表 -->
-    <p v-if="actionError" class="mb-2 text-xs text-warn">操作失败：{{ actionError }}</p>
+    <p v-if="actionError" class="mb-2 text-xs text-warn">{{ t('common.actionFailed') }}：{{ actionError }}</p>
 
     <!-- 按掌握度分组（行入场 stagger：全局连续行号，30ms/行——纸片鱼贯落下） -->
     <div v-for="group in grouped" :key="group.state" class="mb-4">
       <h3 class="mb-2 flex items-center gap-2 text-sm font-bold opacity-70">
         <BaseBadge :tone="MASTERY_TONE[group.state]">{{ masteryLabel(group.state) }}</BaseBadge>
-        <span class="opacity-60">{{ group.items.length }} 个</span>
+        <span class="opacity-60">{{ t('common.countItems', { n: group.items.length }) }}</span>
       </h3>
 
       <div class="grid gap-2">
@@ -95,29 +94,29 @@ async function onReviewed(id: number) {
           :style="{ '--stagger-i': ri }"
         >
           <BaseBadge :tone="ERROR_TYPE_TONE[row.type] ?? 'ghost'">
-            {{ ERROR_TYPE_LABELS[row.type] ?? row.type }}
+            {{ t('errorType.' + row.type) }}
           </BaseBadge>
           <span>
             <span class="text-warn/80 line-through">{{ row.original }}</span>
             <span class="mx-1">→</span>
             <span class="text-ok font-semibold">{{ row.correction }}</span>
           </span>
-          <BaseBadge tone="ghost">×{{ row.occurrence_count }} 次</BaseBadge>
+          <BaseBadge tone="ghost">{{ t('weakness.occurrence', { n: row.occurrence_count }) }}</BaseBadge>
           <!-- 我会了：仅对还没掌握的点显示；点一下 SRS 前进、下次不再天天冒（复用生词本的交互/样式） -->
           <button
             v-if="row.mastery_state !== 'mastered'"
             class="remembered-btn ml-auto cursor-pointer whitespace-nowrap rounded-full px-[0.6rem] py-[0.2rem] text-[0.78rem] text-[var(--matcha)]"
             :disabled="reviewing === row.id"
-            title="我已经会这个点了 —— 拉长复习间隔、别再反复问"
+            :title="t('weakness.gotItHint')"
             @click="onReviewed(row.id)"
           >
-            ✓ 我会了
+            ✓ {{ t('weakness.gotIt') }}
           </button>
           <span
             class="text-xs opacity-60"
             :class="row.mastery_state === 'mastered' ? 'ml-auto' : ''"
           >
-            复习：{{ relativeReview(row.next_review_at) }}
+            {{ t('weakness.reviewLabel') }}：{{ relativeReview(row.next_review_at) }}
           </span>
         </div>
       </div>

@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import SettingsRows from '@/components/chat/SettingsRows.vue'
+import { t } from '@/lib/i18n'
 import type { Script } from '@/types'
 
 defineProps<{
@@ -22,7 +23,7 @@ const emit = defineEmits<{
 
 // HSK 下拉选项（未设置 + HSK1~6）。value=null 表示未设置。
 const hskOptions = computed(() => [
-  { value: null as number | null, label: 'HSK 未设置' },
+  { value: null as number | null, label: t('header.hskUnset') },
   ...Array.from({ length: 6 }, (_, i) => ({ value: i + 1, label: `HSK ${i + 1}` })),
 ])
 
@@ -69,7 +70,7 @@ function actFromMenu(fn: () => void) {
         :model-value="hskLevel ?? null"
         :options="hskOptions"
         :disabled="loading"
-        aria-label="选择你的中文水平（升降档的基准）"
+        :aria-label="t('header.hskAria')"
         @update:model-value="emit('updateHsk', $event)"
       />
 
@@ -77,7 +78,7 @@ function actFromMenu(fn: () => void) {
         ref="gearBtn"
         class="menu-btn text-base"
         popovertarget="settings-pop"
-        title="语音、拼音与老师设置"
+        :title="t('header.settingsTitle')"
       >
         ⚙︎
       </button>
@@ -92,10 +93,10 @@ function actFromMenu(fn: () => void) {
       </div>
 
       <BaseButton variant="ghost" size="sm" :disabled="loading" @click="emit('openWeakness')">
-        我的弱点
+        {{ t('header.weakness') }}
       </BaseButton>
       <BaseButton variant="ghost" size="sm" :disabled="loading" @click="emit('openVocab')">
-        生词本
+        {{ t('header.vocab') }}
       </BaseButton>
       <BaseButton
         v-if="activeScript"
@@ -104,16 +105,16 @@ function actFromMenu(fn: () => void) {
         :disabled="loading"
         @click="emit('exitScript')"
       >
-        退出场景
+        {{ t('header.exitScene') }}
       </BaseButton>
       <BaseButton v-else variant="outline" size="sm" :disabled="loading" @click="emit('openPicker')">
-        选择场景
+        {{ t('header.selectScene') }}
       </BaseButton>
     </div>
 
     <!-- ══ 手机（<lg）：单个 ☰ burger，点开纵向菜单 ══ -->
     <div class="shrink-0 lg:hidden">
-      <button ref="burgerBtn" class="menu-btn text-xl" popovertarget="mobile-menu" title="菜单">
+      <button ref="burgerBtn" class="menu-btn text-xl" popovertarget="mobile-menu" :title="t('header.menu')">
         ☰
       </button>
       <!-- 注意：不能加 `flex` 原子类——它是 display:flex，会盖过 popover 关闭时 UA 的
@@ -127,27 +128,27 @@ function actFromMenu(fn: () => void) {
       >
         <!-- HSK：BaseSelect 的 popover 由 DOM 嵌套 → 算作本菜单的子 popover，不会关掉本菜单 -->
         <div class="flex items-center justify-between gap-2 py-[0.3rem] text-[0.9rem]">
-          <span>中文水平</span>
+          <span>{{ t('header.hskLevel') }}</span>
           <BaseSelect
             :model-value="hskLevel ?? null"
             :options="hskOptions"
             :disabled="loading"
-            aria-label="选择你的中文水平（升降档的基准）"
+            :aria-label="t('header.hskAria')"
             @update:model-value="emit('updateHsk', $event)"
           />
         </div>
 
-        <button class="menu-item" @click="actFromMenu(() => emit('openWeakness'))">我的弱点</button>
-        <button class="menu-item" @click="actFromMenu(() => emit('openVocab'))">生词本</button>
+        <button class="menu-item" @click="actFromMenu(() => emit('openWeakness'))">{{ t('header.weakness') }}</button>
+        <button class="menu-item" @click="actFromMenu(() => emit('openVocab'))">{{ t('header.vocab') }}</button>
         <button
           v-if="activeScript"
           class="menu-item"
           @click="actFromMenu(() => emit('exitScript'))"
         >
-          退出场景
+          {{ t('header.exitScene') }}
         </button>
         <button v-else class="menu-item" @click="actFromMenu(() => emit('openPicker'))">
-          选择场景
+          {{ t('header.selectScene') }}
         </button>
 
         <div class="settings-divider mt-1 pt-2">

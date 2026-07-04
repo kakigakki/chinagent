@@ -5,6 +5,7 @@
 // 「落下微弹 + 胶带延迟压上」CSS 动画；enter 钩子里第一张便签触发 sfx.paper()「沙——」
 // （纸张贴上的声音；多张只响一次，别吵）；stagger 由内联 --note-delay（80ms/张）错峰落下。
 import ErrorCard from './ErrorCard.vue'
+import { t } from '@/lib/i18n'
 import { paper } from '@/lib/sfx'
 import type { ErrorRecord } from '@/types'
 
@@ -23,7 +24,7 @@ function onNoteEnter(el: Element) {
 
 <template>
   <div class="my-3 space-y-3">
-    <p class="font-hand text-sm font-semibold opacity-70">👩‍🏫 小梅的点评（{{ errors.length }}）</p>
+    <p class="font-hand text-sm font-semibold opacity-70">👩‍🏫 {{ t('error.reviewTitle', { n: errors.length }) }}</p>
     <TransitionGroup name="note" appear @appear="onNoteEnter" @enter="onNoteEnter">
       <ErrorCard
         v-for="(e, k) in errors"

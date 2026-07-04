@@ -8,13 +8,14 @@ import { computed } from 'vue'
 import BaseBadge from '@/components/base/BaseBadge.vue'
 import PinyinText from '@/components/PinyinText.vue'
 import { useAudio } from '@/composables/useAudio'
-import { ERROR_TYPE_LABELS, ERROR_TYPE_TONE } from '@/constants/errorTypes'
+import { ERROR_TYPE_TONE } from '@/constants/errorTypes'
+import { t } from '@/lib/i18n'
 import { pinyinOn } from '@/lib/prefs'
 import type { ErrorRecord } from '@/types'
 
 const props = defineProps<{ error: ErrorRecord }>()
 
-const label = computed(() => ERROR_TYPE_LABELS[props.error.type] ?? props.error.type)
+const label = computed(() => t('errorType.' + props.error.type))
 const tone = computed(() => ERROR_TYPE_TONE[props.error.type] ?? 'ghost')
 
 const { speaking, speak, stop } = useAudio()
@@ -41,7 +42,7 @@ function toggleSpeak() {
       <!-- 朗读"正确说法"：纠错的核心配套——听不到正确音，纠声调等于白纠 -->
       <button
         class="icon-btn ml-1 align-middle"
-        :title="isSpeaking ? '停止朗读' : '朗读正确说法'"
+        :title="isSpeaking ? t('common.stopRead') : t('error.readCorrection')"
         @click="toggleSpeak"
       >
         {{ isSpeaking ? '⏹' : '🔊' }}
