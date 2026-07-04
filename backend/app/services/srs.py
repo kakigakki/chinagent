@@ -16,7 +16,7 @@ SRS = Spaced Repetition System（间隔重复）。核心直觉：
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Literal
+from typing import Literal, Protocol
 
 # 掌握度三态：待复习 → 巩固中 → 已掌握（对应 PRD §7 mastery_state）。
 MasteryState = Literal["to_review", "learning", "mastered"]
@@ -83,3 +83,45 @@ def schedule(state: SrsState, correct: bool, now: datetime) -> SrsState:
         interval_days=interval,
         next_review_at=now + timedelta(days=interval),
     )
+
+
+# ── SRS ↔ 数据库行 的搬运（M4.5 抽取）───────────────────────────────────
+# 原来 error_store 里有个私有的 _apply_srs，专把 StoredError 行的 SRS 字段搬进 SrsState、
+# 调 schedule、再搬回去。M4.5 的 VocabItem 有**完全同名**的四个 SRS 字段，逻辑一模一样——
+# 与其在 vocab_store 里复制一份（两处 schedule 逻辑早晚漂移），不如抽到这里做成
+# **鸭子类型（duck-typed）** 的共用件：只要一个对象有那四个属性、能被赋值，就能用。
+# 这样 error_store / vocab_store 都调这一个，schedule 调度逻辑只有一处真相。
+
+
+class _SrsRow(Protocol):
+    """ "长得像 SRS 行"的鸭子类型协议：有这四个可读写属性即可（StoredError / VocabItem 都满足）。
+
+    Protocol（结构化子类型）≈ TS 的 interface / 结构类型：不要求显式继承，只看"形状"对不对。
+    这里只为让类型检查器认得 apply_to_row 的参数，运行期不做任何检查。
+    """
+
+    mastery_state: str
+    ease_factor: float
+    interval_days: float
+    next_review_at: datetime
+
+
+def apply_to_row(row: _SrsRow, correct: bool, now: datetime) -> None:
+    """把一行的 SRS 四字段组装成 SrsState → 调 schedule() 算新状态 → 原地写回这一行。
+
+    schedule 坚持纯函数、不依赖数据库模型（好测），所以「和数据库行互相搬字段」的脏活
+    收在这里做一次，供所有仓储层（error_store / vocab_store）共用。只改内存里的 row，
+    commit 由调用方负责。
+    """
+    state = SrsState(
+        # 库里存的是普通 str，运行期一定是三个合法值之一（写入口都经过本模块的 Literal）。
+        mastery_state=row.mastery_state,  # pyright: ignore[reportArgumentType]
+        ease_factor=row.ease_factor,
+        interval_days=row.interval_days,
+        next_review_at=row.next_review_at,
+    )
+    new = schedule(state, correct=correct, now=now)
+    row.mastery_state = new.mastery_state
+    row.ease_factor = new.ease_factor
+    row.interval_days = new.interval_days
+    row.next_review_at = new.next_review_at

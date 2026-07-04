@@ -1,0 +1,96 @@
+"""路由：生词本（M4.5）。
+
+- GET  /vocab           → 列出该用户的所有生词（弱点面板的"生词本"版）。
+- POST /vocab {word}    → 补拼音(pypinyin)+日语释义(LLM) → 落库 → 返回这条生词。
+- DELETE /vocab/{id}    → 删掉一个生词（带 user_id 越权校验）。
+- POST /vocab/suggest {count, hsk_level?} → 小梅推荐 N 个候选，**只返回不落库**（用户勾选才加）。
+
+user_id 从请求头 X-User-Id 取（同 chat / errors 路由），没带就归 'dev'。
+补词的 LLM 调用失败要隔离（同 /detect 的 try/except 惯例）：不能让 LLM 抽风把加词请求打成 500。
+"""
+
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi import status as http_status
+from sqlmodel import Session
+
+from app.db import get_session
+from app.routers.deps import get_user_id
+from app.schemas.vocab import (
+    AddVocabRequest,
+    SuggestRequest,
+    SuggestResponse,
+    VocabOut,
+)
+from app.services import vocab, vocab_store
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+
+@router.get("/vocab", response_model=list[VocabOut])
+def my_vocab(
+    session: Session = Depends(get_session),
+    user_id: str = Depends(get_user_id),
+):
+    """列出该用户的生词（最近加的在前）。前端按 mastery_state 分组展示。"""
+    rows = vocab_store.list_vocab(session, user_id)
+    # model_validate(行) 按同名属性映射成 DTO（from_attributes）；id 一并带出供删词用。📘[手册:㉝]
+    return [VocabOut.model_validate(r) for r in rows]
+
+
+@router.post("/vocab", response_model=VocabOut)
+def add_vocab(
+    req: AddVocabRequest,
+    session: Session = Depends(get_session),
+    user_id: str = Depends(get_user_id),
+):
+    """手动加词：补拼音（零 LLM）+ 日语释义（LLM）→ 落库 → 返回这条生词。
+
+    补释义走一次 LLM，可能失败（超时/抽风）——单独 try/except，失败给 502 明确报错
+    （而不是 500 堆栈），前端可提示"稍后再试"。拼音是纯本地计算，不会因此失败。
+    """
+    word = req.word.strip()
+    pinyin = vocab.word_pinyin(word)  # 零 LLM，稳
+    try:
+        fill = vocab.fill_word(word)  # 一次 LLM 调用补日语释义
+    except Exception:
+        logger.exception("filling vocab meaning failed (word=%s)", word)
+        raise HTTPException(
+            status_code=http_status.HTTP_502_BAD_GATEWAY,
+            detail="意味の取得に失敗しました。しばらくしてからもう一度お試しください。",
+        ) from None
+    # UPSERT：同词已存在则原样返回（不覆盖进度），否则用 srs.initial_state 定初始 SRS 后插入。
+    item = vocab_store.add_vocab(session, user_id, word, pinyin, fill.meaning_ja, source="manual")
+    return VocabOut.model_validate(item)
+
+
+@router.delete("/vocab/{item_id}", status_code=http_status.HTTP_204_NO_CONTENT)
+def delete_vocab(
+    item_id: int,
+    session: Session = Depends(get_session),
+    user_id: str = Depends(get_user_id),
+):
+    """删掉一个生词。带 user_id 校验：删别人的词会当"不存在" → 404。删成功返回 204（无内容）。"""
+    ok = vocab_store.delete_vocab(session, user_id, item_id)
+    if not ok:
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail="not found")
+    # 204：FastAPI 对该状态码不返回 body。
+
+
+@router.post("/vocab/suggest", response_model=SuggestResponse)
+def suggest_vocab(
+    req: SuggestRequest,
+    session: Session = Depends(get_session),
+    user_id: str = Depends(get_user_id),
+):
+    """小梅推荐 N 个候选词。**只返回候选给前端确认，绝不落库**——用户勾选后前端再走 POST /vocab。
+
+    结合已有生词避免重复推荐（从库里取当前用户的词表喂给 prompt）。
+    推荐失败在 service 层已兜底成空列表，这里不会 500。
+    """
+    existing = [r.word for r in vocab_store.list_vocab(session, user_id)]
+    candidates = vocab.suggest_words(req.count, req.hsk_level, existing)
+    return SuggestResponse(candidates=candidates)

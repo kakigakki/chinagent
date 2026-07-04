@@ -4,6 +4,7 @@ from app.prompts.detect import ERROR_DETECT_PROMPT, build_detect_prompt
 from app.prompts.level import build_level_section
 from app.prompts.review import build_review_section
 from app.prompts.tutor import TUTOR_SYSTEM_PROMPT
+from app.prompts.vocab import VOCAB_FILL_PROMPT, build_suggest_prompt, build_vocab_section
 
 __all__ = [
     "TUTOR_SYSTEM_PROMPT",
@@ -11,4 +12,7 @@ __all__ = [
     "build_detect_prompt",
     "build_level_section",
     "build_review_section",
+    "VOCAB_FILL_PROMPT",
+    "build_suggest_prompt",
+    "build_vocab_section",
 ]

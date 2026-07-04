@@ -17,10 +17,15 @@ from sqlmodel import Session
 
 from app.db import get_session
 from app.llm import stream_reply
-from app.prompts import TUTOR_SYSTEM_PROMPT, build_level_section, build_review_section
+from app.prompts import (
+    TUTOR_SYSTEM_PROMPT,
+    build_level_section,
+    build_review_section,
+    build_vocab_section,
+)
 from app.routers.deps import get_user_id
 from app.schemas.chat import ChatRequest
-from app.services import error_store
+from app.services import error_store, vocab_store
 from app.services.scripts import build_script_system_prompt, get_script
 
 # 本模块专用的 logger（名字 = 模块路径），错误会打进 uvicorn 的日志里。
@@ -42,10 +47,12 @@ def chat_stream(
     # M3.1：把前端持有的 beat 指针透传给脚本引擎——prompt 只注入当前+下一节点；
     # 前端没发 beat_index（None）时引擎走 M1 老渲染，行为不变。
     base = TUTOR_SYSTEM_PROMPT
+    is_free_chat = True  # M4.5：自由聊天 = 没进任何场景脚本
     if req.script_id:
         script = get_script(req.script_id)
         if script:
             base = build_script_system_prompt(script, req.beat_index)
+            is_free_chat = False  # 场景模式：beat/纠错已占满注入预算，不再塞生词
 
     # M3.1：用户自报的 HSK 档位。07-04 补强：只给"HSK n"一个数字实测无效（模型
     # 模仿 few-shot 的中级语感），现在注入的是分档的**具体行为约束**（prompts/level.py）。
@@ -54,8 +61,19 @@ def chat_stream(
     # M3-c 检索回灌：捞该用户「到期该复习」的错误点（最多 3 条），拼一段「薄弱点复现」
     # 小节让小梅不动声色地再考一次——这就是"小梅记得你的错"的核心体验。
     # 没有到期项时小节是空串，system 和以前逐字一致（零注入、零额外 token）。
-    due = error_store.due_errors(session, user_id, datetime.now(UTC))
+    now = datetime.now(UTC)
+    due = error_store.due_errors(session, user_id, now)
     system = base + build_review_section(due)
+
+    # M4.5 生词回灌：**仅自由聊天**追加「生词复现」小节，让小梅自然地把到期生词用进对话。
+    # 场景模式不注入——beat 判定 + 薄弱点复现已占满小模型的注意力，再塞生词会过载、串味。
+    # 没到期生词时 build_vocab_section 返回空串（零注入，system 逐字不变）。
+    # 注意：本期只做"回灌 + 展示"，生词的 SRS 前进只在手动 mark_reviewed 时动——
+    # 自然复现的"用对了吗"判定不并入 detect（避免把 evals 黄金集校准过的识别任务搞成四合一，
+    # 有回归风险），留到 M5 有独立轻量判定时再接。
+    if is_free_chat:
+        vocab_due = vocab_store.due_vocab(session, user_id, now)
+        system += build_vocab_section(vocab_due)
 
     def event_generator():  # 生成器：逐条产出 SSE 文本行 📘[手册:④]
         # 整个 for 循环（含第一次迭代前的 LLM 建连）都包进 try：SSE 一旦开始发送，

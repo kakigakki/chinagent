@@ -122,23 +122,13 @@ def _upsert_error(session: Session, user_id: str, e: ErrorRecord) -> None:
 
 
 def _apply_srs(row: StoredError, correct: bool, now: datetime) -> None:
-    """把一行的 SRS 字段组装成 SrsState → 调 srs.schedule() 算新状态 → 写回这一行。
+    """把一行的 SRS 字段搬进调度器、算新状态、写回这一行。
 
-    srs.py 坚持纯函数、不依赖数据库模型（好测），所以「和数据库行互相搬字段」的脏活
-    收在这里做，调度算法本身一行不改。只改内存里的 row，commit 由调用方负责。
+    M4.5 起「搬字段 + 调 schedule」这套逻辑抽到了 srs.apply_to_row（鸭子类型，
+    StoredError / VocabItem 共用一份），避免和 vocab_store 各存一份 schedule 调用早晚漂移。
+    这里保留薄封装只为不改动本模块其它调用点（_upsert_error / mark_reviewed）的写法。
     """
-    state = srs.SrsState(
-        # 库里存的是普通 str，运行期一定是三个合法值之一（写入口都经过 srs 的 Literal）。
-        mastery_state=row.mastery_state,  # pyright: ignore[reportArgumentType]
-        ease_factor=row.ease_factor,
-        interval_days=row.interval_days,
-        next_review_at=row.next_review_at,
-    )
-    new = srs.schedule(state, correct=correct, now=now)
-    row.mastery_state = new.mastery_state
-    row.ease_factor = new.ease_factor
-    row.interval_days = new.interval_days
-    row.next_review_at = new.next_review_at
+    srs.apply_to_row(row, correct=correct, now=now)
 
 
 def due_errors(session: Session, user_id: str, now: datetime, limit: int = 3) -> list[StoredError]:
