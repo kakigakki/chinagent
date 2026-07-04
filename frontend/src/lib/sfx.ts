@@ -138,7 +138,8 @@ export function fanfare() {
   })
 }
 
-/** 场景开场「唰——」：白噪声过带通滤波器，300ms 内中心频率 500→2200Hz 上扫（纸页翻过，拉长）。 */
+/** 场景开场「呼——」：白噪声过带通，300ms 内中心频率 300→900Hz 上扫，再串低通砍掉高频，
+ *  收出一声更闷的翻页/掀页声（低频为主，不刺耳）。 */
 export function page() {
   const c = ensure()
   if (!c || !master) return
@@ -153,14 +154,18 @@ export function page() {
   const bp = c.createBiquadFilter()
   bp.type = 'bandpass'
   bp.Q.value = 1.2
-  bp.frequency.setValueAtTime(500, t)
-  bp.frequency.exponentialRampToValueAtTime(2200, t + dur)
+  bp.frequency.setValueAtTime(300, t) // 起点更低
+  bp.frequency.exponentialRampToValueAtTime(900, t + dur) // 上限从 2200 压到 900，去掉刺耳高频
+  // 再串一个低通把 1.2kHz 以上的高频砍掉，整体更闷（沉在低频）。
+  const lp = c.createBiquadFilter()
+  lp.type = 'lowpass'
+  lp.frequency.value = 1200
   // 包络：2ms 快起 → 结尾衰完，避免噪声的咔哒边缘
   const gain = c.createGain()
   gain.gain.setValueAtTime(0.0001, t)
   gain.gain.exponentialRampToValueAtTime(0.7, t + 0.02)
   gain.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-  src.connect(bp).connect(gain).connect(master)
+  src.connect(bp).connect(lp).connect(gain).connect(master)
   src.start(t)
   src.stop(t + dur)
 }
