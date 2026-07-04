@@ -99,6 +99,16 @@ def validate_review_case(case: dict) -> None:
         raise ValueError(f"{cid}: message 必须是非空字符串")
     if case["expected_outcome"] not in VALID_REVIEW_OUTCOMES:
         raise ValueError(f"{cid}: 非法 expected_outcome {case['expected_outcome']!r}")
+    # history（可选）：message 之前的对话历史。用来复刻"旧错出现在历史里、最后一条却
+    # 干净"的清单污染场景（2026-07-04 实战 bug）——没有历史这个条件复现不出来。
+    if "history" in case and (
+        not isinstance(case["history"], list)
+        or not all(
+            isinstance(m, dict) and m.get("role") in ("user", "assistant") and m.get("content")
+            for m in case["history"]
+        )
+    ):
+        raise ValueError(f"{cid}: history 必须是 role/content 消息列表")
 
 
 # ── 期望 ↔ 预测 的匹配（识别指标的地基）─────────────────────────────

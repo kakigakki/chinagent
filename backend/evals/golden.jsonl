@@ -41,3 +41,4 @@
 {"id": "neg-10", "category": "负例-日语", "messages": [{"role": "user", "content": "今日は少し疲れたので、日本語で話してもいいですか？"}], "expected": [], "note": "纯日语输入 → 按规则返回空列表，不该挑任何「中文错误」。"}
 {"id": "neg-11", "category": "负例-问候", "messages": [{"role": "user", "content": "早上好！"}], "expected": [], "note": "简单问候且没有错 → 空列表。"}
 {"id": "neg-12", "category": "负例-拼音", "messages": [{"role": "user", "content": "wo xiang qu Beijing lüxing, ni qu guo ma?"}], "expected": [], "note": "纯拼音（无声调标注）→ 按规则返回空列表，声调无从判断。"}
+{"id": "neg-13", "category": "负例-正确句", "messages": [{"role": "user", "content": "我是第二次来中国。"}], "expected": [], "note": "实战毒源复刻(2026-07-04)：『我是第二次来中国』是完全自然的表达，以『比较基准省略』为由补成『不是第一次来…』属吹毛求疵误纠——这条误纠落库后曾引发清单污染循环。"}

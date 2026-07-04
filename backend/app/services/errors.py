@@ -43,9 +43,34 @@ def detect_errors(
     prompt = build_detect_prompt(checklist, beat)
     try:
         if checklist or beat is not None:
-            return complete_structured(messages, prompt, DetectOutput, user_id=user_id)
-        # 老路径返回的是 ErrorList，统一包装成 DetectOutput（reviews 默认空），调用方形状唯一。
-        result = complete_structured(messages, prompt, ErrorList, user_id=user_id)
-        return DetectOutput(errors=result.errors)
+            result = complete_structured(messages, prompt, DetectOutput, user_id=user_id)
+        else:
+            # 老路径返回的是 ErrorList，统一包装成 DetectOutput（reviews 默认空），调用方形状唯一。
+            old = complete_structured(messages, prompt, ErrorList, user_id=user_id)
+            result = DetectOutput(errors=old.errors)
+        return _keep_only_last_message_errors(result, messages)
     except Exception:
         return DetectOutput(errors=[])
+
+
+def _keep_only_last_message_errors(result: DetectOutput, messages: list[dict]) -> DetectOutput:
+    """代码硬防线（2026-07-04 实战 bug）：只保留「片段确实出现在最后一条用户消息里」的错误。
+
+    prompt 里"只分析最后一条"说得再狠，模型偶尔还是会翻旧账——尤其带「待复现清单」时，
+    会把历史消息里犯过的错重报一遍（用户说「不方便」却弹出上一轮的「工作里的安排」卡）。
+    prompt 是软约束，这里是硬校验：original 本来就要求"照抄"，照抄的片段必然是
+    最后一条消息的子串——不是子串的，一律丢弃。比对前去掉空白（模型偶尔会丢/加空格）。
+    """
+    last_user = next((m["content"] for m in reversed(messages) if m.get("role") == "user"), "")
+    haystack = "".join(last_user.split())  # 去掉所有空白后的"最后一条消息"📘[手册:⑯]
+    kept = [e for e in result.errors if "".join(e.original.split()) in haystack]
+    if len(kept) != len(result.errors):
+        # 有被丢弃的：不打日志堆栈（不是异常），但保留痕迹方便观察模型翻旧账的频率。
+        import logging
+
+        logging.getLogger(__name__).info(
+            "detect: dropped %d stale error(s) not present in last message",
+            len(result.errors) - len(kept),
+        )
+    # model_copy(update=...)：Pydantic 的"改一个字段拷贝"，其余字段（reviews/beat_completed）原样。
+    return result.model_copy(update={"errors": kept})

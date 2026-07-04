@@ -1,0 +1,867 @@
+{
+  "ran_at": "2026-07-04T02:46:56.539645+00:00",
+  "model": "gpt-5.4-mini",
+  "args": {
+    "limit": null,
+    "detect_only": false,
+    "review_only": false
+  },
+  "detect": {
+    "n": 41,
+    "call_failures": 0,
+    "overall": {
+      "tp": 21,
+      "fp": 2,
+      "fn": 2,
+      "precision": 0.913,
+      "recall": 0.913,
+      "f1": 0.913
+    },
+    "by_type": {
+      "false_friend": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "grammar": {
+        "tp": 11,
+        "fp": 1,
+        "fn": 1,
+        "precision": 0.9167,
+        "recall": 0.9167,
+        "f1": 0.9167
+      },
+      "usage": {
+        "tp": 2,
+        "fp": 1,
+        "fn": 1,
+        "precision": 0.6667,
+        "recall": 0.6667,
+        "f1": 0.6667
+      },
+      "vocab": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "false_correction": {
+      "negatives": 18,
+      "flagged": 0,
+      "rate": 0.0
+    },
+    "cases": [
+      {
+        "id": "cl-01",
+        "category": "量词",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "grammar",
+            "original": "一个书",
+            "correction": "一本书",
+            "explanation": "量詞は『本』を使います。『书』は可算名詞ですが、1冊なら『一本书』が自然です。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.387
+      },
+      {
+        "id": "cl-02",
+        "category": "量词",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "grammar",
+            "original": "一个裤子",
+            "correction": "一条裤子",
+            "explanation": "『裤子』は量詞『条』を使います。『一个』は不自然です。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.295
+      },
+      {
+        "id": "cl-03",
+        "category": "量词",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.925
+      },
+      {
+        "id": "cl-04",
+        "category": "量词",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.633
+      },
+      {
+        "id": "le-01",
+        "category": "了",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "grammar",
+            "original": "去超市了买牛奶",
+            "correction": "去超市买牛奶了",
+            "explanation": "『了』の位置が不自然です。動作の後ろに置くと自然になります。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.047
+      },
+      {
+        "id": "le-02",
+        "category": "了",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "grammar",
+            "original": "买一本",
+            "correction": "买了一本",
+            "explanation": "過去の出来事なので、動詞の後に『了』を入れて『买了一本』とするのが自然です。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.083
+      },
+      {
+        "id": "le-03",
+        "category": "了",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "grammar",
+            "original": "下个月我去了大阪参加会议",
+            "correction": "下个月我去大阪参加会议",
+            "explanation": "『下个月』は未来のことなので、『去了』ではなく『去』を使います。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.126
+      },
+      {
+        "id": "le-04",
+        "category": "了",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.753
+      },
+      {
+        "id": "wo-01",
+        "category": "语序",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "grammar",
+            "original": "我朋友和一起",
+            "correction": "我和朋友一起",
+            "explanation": "『和』の後ろに主語が必要です。『我和朋友一起』の形が自然です。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.202
+      },
+      {
+        "id": "wo-02",
+        "category": "语序",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "grammar",
+            "original": "我日本人是",
+            "correction": "我是日本人",
+            "explanation": "中国語では『我是＋国籍/身份』の語順が自然です。『我日本人是』は語順が不自然です。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.423
+      },
+      {
+        "id": "wo-03",
+        "category": "语序",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "grammar",
+            "original": "这趟地铁涩谷站去吗",
+            "correction": "这趟地铁去涩谷站吗",
+            "explanation": "『去』の前に目的地を置くのが自然です。『涩谷站去吗』だと語順が不自然です。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.229
+      },
+      {
+        "id": "wo-04",
+        "category": "语序",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "grammar",
+            "original": "我三年汉语学了",
+            "correction": "我学汉语三年了",
+            "explanation": "時間の長さは動詞の前に置くのが自然です。『我三年汉语学了』は語順が不自然です。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.046
+      },
+      {
+        "id": "de-01",
+        "category": "的得地",
+        "passed": false,
+        "predicted": [],
+        "missed": [
+          {
+            "type": "grammar",
+            "must_contain": "说得"
+          }
+        ],
+        "extra": [],
+        "elapsed_s": 1.004
+      },
+      {
+        "id": "de-02",
+        "category": "的得地",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "grammar",
+            "original": "高兴的笑了起来",
+            "correction": "高兴地笑了起来",
+            "explanation": "形容詞『高兴』が動詞『笑』を修飾するときは、副詞の『地』を使います。『的』は連体修飾に使います。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 2.478
+      },
+      {
+        "id": "de-03",
+        "category": "的得地",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "grammar",
+            "original": "得",
+            "correction": "的",
+            "explanation": "『得』は動詞の後ろで程度を表す助詞ですが、ここは連体修飾なので『的』を使います。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.105
+      },
+      {
+        "id": "ff-01",
+        "category": "假朋友",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "false_friend",
+            "original": "手纸",
+            "correction": "信",
+            "explanation": "『手紙』は中国語ではトイレットペーパーの意味です。ここでは『信』と言います。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.996
+      },
+      {
+        "id": "ff-02",
+        "category": "假朋友",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "false_friend",
+            "original": "爱人",
+            "correction": "情人",
+            "explanation": "『爱人』は中国語では普通『配偶者・恋人』の意味で、文脈によっては『妻/夫』にもなります。ここでは『不倫相手』の意味なら『情人』のほうが自然です。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.361
+      },
+      {
+        "id": "ff-03",
+        "category": "假朋友",
+        "passed": false,
+        "predicted": [
+          {
+            "type": "false_friend",
+            "original": "勉强",
+            "correction": "学习",
+            "explanation": "『勉强』は中国語では『無理に〜する／やっと〜する』の意味で、『勉強する』の意味ではありません。"
+          },
+          {
+            "type": "grammar",
+            "original": "两个小时汉语",
+            "correction": "两个小时中文",
+            "explanation": "時間の後に学習内容を置くときは、『学两个小时中文』のように言うのが自然です。"
+          }
+        ],
+        "missed": [],
+        "extra": [
+          {
+            "type": "grammar",
+            "original": "两个小时汉语",
+            "correction": "两个小时中文",
+            "explanation": "時間の後に学習内容を置くときは、『学两个小时中文』のように言うのが自然です。"
+          }
+        ],
+        "elapsed_s": 1.537
+      },
+      {
+        "id": "ff-04",
+        "category": "假朋友",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "false_friend",
+            "original": "大丈夫",
+            "correction": "没关系",
+            "explanation": "『大丈夫』は中国語では『問題ない』ではなく、主に『丈夫な男性』の意味です。ここでは『没关系』が自然です。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.121
+      },
+      {
+        "id": "ff-05",
+        "category": "假朋友",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "false_friend",
+            "original": "娘",
+            "correction": "女儿",
+            "explanation": "『娘』は中国語では『母親』の意味です。子どもの『娘』は『女儿』と言います。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.13
+      },
+      {
+        "id": "vc-01",
+        "category": "搭配",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "vocab",
+            "original": "喝了两片药",
+            "correction": "吃了两片药",
+            "explanation": "薬は中国語では普通『吃』を使います。『喝』は液体を飲むときに使います。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.224
+      },
+      {
+        "id": "vc-02",
+        "category": "搭配",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "vocab",
+            "original": "看音乐",
+            "correction": "听音乐",
+            "explanation": "「音乐」は目で見るものではなく耳で聞くものなので、『看』ではなく『听』を使います。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.03
+      },
+      {
+        "id": "vc-03",
+        "category": "搭配",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "vocab",
+            "original": "切头发",
+            "correction": "剪头发",
+            "explanation": "『切』は物を切断する意味で、髪を切る場合は『剪头发』が自然です。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.227
+      },
+      {
+        "id": "us-01",
+        "category": "语用",
+        "passed": false,
+        "predicted": [
+          {
+            "type": "usage",
+            "original": "对不起",
+            "correction": "不好意思",
+            "explanation": "店員に呼びかける場面では、謝罪の『对不起』より、呼びかけの『不好意思』のほうが自然です。"
+          },
+          {
+            "type": "usage",
+            "original": "可以点菜吗",
+            "correction": "可以点菜了吗",
+            "explanation": "注文したい意味なら『了吗』を使うと自然です。『可以点菜吗』だと許可を聞く感じが少し不自然です。"
+          }
+        ],
+        "missed": [],
+        "extra": [
+          {
+            "type": "usage",
+            "original": "可以点菜吗",
+            "correction": "可以点菜了吗",
+            "explanation": "注文したい意味なら『了吗』を使うと自然です。『可以点菜吗』だと許可を聞く感じが少し不自然です。"
+          }
+        ],
+        "elapsed_s": 1.697
+      },
+      {
+        "id": "us-02",
+        "category": "语用",
+        "passed": false,
+        "predicted": [],
+        "missed": [
+          {
+            "type": "usage",
+            "must_contain": "没关系"
+          }
+        ],
+        "extra": [],
+        "elapsed_s": 0.788
+      },
+      {
+        "id": "us-03",
+        "category": "语用",
+        "passed": true,
+        "predicted": [
+          {
+            "type": "usage",
+            "original": "用餐完毕",
+            "correction": "吃完饭了",
+            "explanation": "『用餐』は書き言葉で少し硬いです。会話では『吃完饭了』のほうが自然です。"
+          }
+        ],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 1.215
+      },
+      {
+        "id": "ctx-01",
+        "category": "多轮上下文",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.701
+      },
+      {
+        "id": "ctx-02",
+        "category": "多轮上下文",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.717
+      },
+      {
+        "id": "neg-01",
+        "category": "负例-正确句",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.717
+      },
+      {
+        "id": "neg-02",
+        "category": "负例-正确句",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.672
+      },
+      {
+        "id": "neg-03",
+        "category": "负例-正确句",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.761
+      },
+      {
+        "id": "neg-04",
+        "category": "负例-正确句",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.718
+      },
+      {
+        "id": "neg-05",
+        "category": "负例-正确句",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.715
+      },
+      {
+        "id": "neg-06",
+        "category": "负例-正确句",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.717
+      },
+      {
+        "id": "neg-07",
+        "category": "负例-口语",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.725
+      },
+      {
+        "id": "neg-08",
+        "category": "负例-口语",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.651
+      },
+      {
+        "id": "neg-09",
+        "category": "负例-口语",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.7
+      },
+      {
+        "id": "neg-10",
+        "category": "负例-日语",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.691
+      },
+      {
+        "id": "neg-11",
+        "category": "负例-问候",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.619
+      },
+      {
+        "id": "neg-12",
+        "category": "负例-拼音",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.744
+      },
+      {
+        "id": "neg-13",
+        "category": "负例-正确句",
+        "passed": true,
+        "predicted": [],
+        "missed": [],
+        "extra": [],
+        "elapsed_s": 0.67
+      }
+    ]
+  },
+  "review": {
+    "n": 14,
+    "call_failures": 0,
+    "passed": 13,
+    "accuracy": 0.9286,
+    "cases": [
+      {
+        "id": "rv-01",
+        "expected_outcome": "used_correctly",
+        "passed": true,
+        "reason": "used_correctly=True recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "used_correctly"
+          }
+        ],
+        "elapsed_s": 0.761
+      },
+      {
+        "id": "rv-02",
+        "expected_outcome": "used_correctly",
+        "passed": true,
+        "reason": "used_correctly=True recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "used_correctly"
+          }
+        ],
+        "elapsed_s": 0.694
+      },
+      {
+        "id": "rv-03",
+        "expected_outcome": "used_correctly",
+        "passed": true,
+        "reason": "used_correctly=True recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "used_correctly"
+          }
+        ],
+        "elapsed_s": 0.697
+      },
+      {
+        "id": "rv-04",
+        "expected_outcome": "used_correctly",
+        "passed": true,
+        "reason": "used_correctly=True recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "used_correctly"
+          },
+          {
+            "item": 2,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 0.761
+      },
+      {
+        "id": "rv-05",
+        "expected_outcome": "not_attempted",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 0.797
+      },
+      {
+        "id": "rv-06",
+        "expected_outcome": "not_attempted",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 0.806
+      },
+      {
+        "id": "rv-07",
+        "expected_outcome": "not_attempted",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 0.916
+      },
+      {
+        "id": "rv-08",
+        "expected_outcome": "not_attempted",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          },
+          {
+            "item": 2,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 0.974
+      },
+      {
+        "id": "rv-09",
+        "expected_outcome": "recurrence",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=True",
+        "errors": [
+          {
+            "type": "false_friend",
+            "original": "手纸",
+            "correction": "信",
+            "explanation": "『手紙』は中国語ではトイレットペーパーの意味です。ここでは『信』と言います。"
+          }
+        ],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 0.975
+      },
+      {
+        "id": "rv-10",
+        "expected_outcome": "recurrence",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=True",
+        "errors": [
+          {
+            "type": "grammar",
+            "original": "一个书",
+            "correction": "一本书",
+            "explanation": "量詞『书』は『本』と数えるので、『一个书』ではなく『一本书』と言います。"
+          }
+        ],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 2.767
+      },
+      {
+        "id": "rv-11",
+        "expected_outcome": "recurrence",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=True",
+        "errors": [
+          {
+            "type": "vocab",
+            "original": "看音乐",
+            "correction": "听音乐",
+            "explanation": "「音乐」は目で見るものではなく耳で聞くものなので、『看』ではなく『听』を使います。"
+          }
+        ],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 1.434
+      },
+      {
+        "id": "rv-12",
+        "expected_outcome": "recurrence",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=True",
+        "errors": [
+          {
+            "type": "false_friend",
+            "original": "娘",
+            "correction": "女儿",
+            "explanation": "『娘』は中国語では『母親』の意味です。『daughter』は『女儿』と言います。"
+          }
+        ],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          },
+          {
+            "item": 2,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 1.431
+      },
+      {
+        "id": "rv-13",
+        "expected_outcome": "not_attempted",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 0.921
+      },
+      {
+        "id": "rv-14",
+        "expected_outcome": "not_attempted",
+        "passed": false,
+        "reason": "used_correctly=True recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "used_correctly"
+          }
+        ],
+        "elapsed_s": 0.796
+      }
+    ]
+  },
+  "usage": {
+    "calls": 55,
+    "usage_missing": 0,
+    "prompt_tokens": 82886,
+    "completion_tokens": 2813,
+    "estimated_cost_usd": 0.074823,
+    "latency_p50_s": 0.925,
+    "latency_p95_s": 1.537
+  }
+}

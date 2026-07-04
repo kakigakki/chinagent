@@ -1,0 +1,263 @@
+{
+  "ran_at": "2026-07-04T02:48:34.015109+00:00",
+  "model": "gpt-5.4-mini",
+  "args": {
+    "limit": null,
+    "detect_only": false,
+    "review_only": true
+  },
+  "detect": null,
+  "review": {
+    "n": 14,
+    "call_failures": 0,
+    "passed": 14,
+    "accuracy": 1.0,
+    "cases": [
+      {
+        "id": "rv-01",
+        "expected_outcome": "used_correctly",
+        "passed": true,
+        "reason": "used_correctly=True recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "used_correctly"
+          }
+        ],
+        "elapsed_s": 0.902
+      },
+      {
+        "id": "rv-02",
+        "expected_outcome": "used_correctly",
+        "passed": true,
+        "reason": "used_correctly=True recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "used_correctly"
+          }
+        ],
+        "elapsed_s": 0.814
+      },
+      {
+        "id": "rv-03",
+        "expected_outcome": "used_correctly",
+        "passed": true,
+        "reason": "used_correctly=True recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "used_correctly"
+          }
+        ],
+        "elapsed_s": 0.912
+      },
+      {
+        "id": "rv-04",
+        "expected_outcome": "used_correctly",
+        "passed": true,
+        "reason": "used_correctly=True recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "used_correctly"
+          },
+          {
+            "item": 2,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 0.971
+      },
+      {
+        "id": "rv-05",
+        "expected_outcome": "not_attempted",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 0.797
+      },
+      {
+        "id": "rv-06",
+        "expected_outcome": "not_attempted",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 0.699
+      },
+      {
+        "id": "rv-07",
+        "expected_outcome": "not_attempted",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 0.82
+      },
+      {
+        "id": "rv-08",
+        "expected_outcome": "not_attempted",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          },
+          {
+            "item": 2,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 0.818
+      },
+      {
+        "id": "rv-09",
+        "expected_outcome": "recurrence",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=True",
+        "errors": [
+          {
+            "type": "false_friend",
+            "original": "手纸",
+            "correction": "信",
+            "explanation": "『手纸』は中国語では『トイレットペーパー』の意味です。ここでは『信』と言います。"
+          }
+        ],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 1.127
+      },
+      {
+        "id": "rv-10",
+        "expected_outcome": "recurrence",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=True",
+        "errors": [
+          {
+            "type": "grammar",
+            "original": "一个书",
+            "correction": "一本书",
+            "explanation": "「书」は量詞に『本』を使うので、『一个书』ではなく『一本书』と言います。"
+          }
+        ],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 2.812
+      },
+      {
+        "id": "rv-11",
+        "expected_outcome": "recurrence",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=True",
+        "errors": [
+          {
+            "type": "vocab",
+            "original": "看音乐",
+            "correction": "听音乐",
+            "explanation": "『音乐』は目で見るものではなく耳で聞くものなので、『看』ではなく『听』を使います。"
+          }
+        ],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 1.49
+      },
+      {
+        "id": "rv-12",
+        "expected_outcome": "recurrence",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=True",
+        "errors": [
+          {
+            "type": "false_friend",
+            "original": "娘",
+            "correction": "女儿",
+            "explanation": "『娘』は中国語では『母親』の意味です。『daughter』を言いたいなら『女儿』を使います。"
+          }
+        ],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          },
+          {
+            "item": 2,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 1.534
+      },
+      {
+        "id": "rv-13",
+        "expected_outcome": "not_attempted",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 0.814
+      },
+      {
+        "id": "rv-14",
+        "expected_outcome": "not_attempted",
+        "passed": true,
+        "reason": "used_correctly=False recurrence=False",
+        "errors": [],
+        "reviews": [
+          {
+            "item": 1,
+            "outcome": "not_attempted"
+          }
+        ],
+        "elapsed_s": 0.69
+      }
+    ]
+  },
+  "usage": {
+    "calls": 14,
+    "usage_missing": 0,
+    "prompt_tokens": 29923,
+    "completion_tokens": 821,
+    "estimated_cost_usd": 0.02613675,
+    "latency_p50_s": 0.82,
+    "latency_p95_s": 1.534
+  }
+}

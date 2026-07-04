@@ -241,7 +241,8 @@ def main() -> None:
         failures = 0
         for case in cases:
             checklist = _checklist_rows(case["checklist"])
-            messages = [{"role": "user", "content": case["message"]}]
+            # history（可选）在前、message 是最后一条——复刻"旧错在历史里"的污染场景。
+            messages = [*case.get("history", []), {"role": "user", "content": case["message"]}]
             try:
                 result, elapsed, ptok, ctok = _call_detect(client, model, messages, checklist)
             except Exception as exc:
