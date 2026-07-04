@@ -49,4 +49,4 @@ app.include_router(errors.router)
 app.include_router(speech.router)  # M3.5：/tts + /pinyin
 app.include_router(vocab.router)  # M4.5：生词本 /vocab
 app.include_router(translate.router)  # M4.6：翻译辅助 /segment /define /translate
-app.include_router(assess.router)  # M5 Part C：水平测评 /assess
+app.include_router(assess.router)  # M5 Part C：自适应诊断问答 /assess/turn

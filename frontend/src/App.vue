@@ -3,7 +3,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { fetchMyErrors } from '@/api/errorApi'
 import { listVocab } from '@/api/vocabApi'
-import AssessBanner from '@/components/chat/AssessBanner.vue'
+import BaseButton from '@/components/base/BaseButton.vue'
+import AssessDialog from '@/components/chat/AssessDialog.vue'
 import ChatHeader from '@/components/chat/ChatHeader.vue'
 import ChatInput from '@/components/chat/ChatInput.vue'
 import MessageList from '@/components/chat/MessageList.vue'
@@ -33,23 +34,17 @@ const {
 } = useChat()
 const { scripts, loading: scriptsLoading, error: scriptsError, load, reload } = useScripts()
 
-// M5 Part C：把水平测评单例接上当前对话与 setHskLevel（估档只读 messages、结果经
-// setHskLevel 同步下拉/请求）。userMessageCount / result 供 onboarding 横幅判断显隐。
-const { wire: wireAssess, userMessageCount, result: assessResult } = useAssess()
-wireAssess(messages, setHskLevel)
+// M5 Part C：把水平测评单例接上 setHskLevel（诊断结果经 setHskLevel 同步下拉/请求）。
+// 诊断本身在 AssessDialog 浮层里进行，不读也不写对话；这里只提供触发与写档口径。
+const { wire: wireAssess, start: startAssess } = useAssess()
+wireAssess(setHskLevel)
 
-// onboarding 横幅显隐：还没设过档位 + 已聊 ≥3 句 → 邀请测评；估出结果后（assessResult 有值）
-// 继续显示「你大概是 HSK n」直到用户「知道了」（dismissAssessBanner 撤下）。
-const assessBannerDismissed = ref(false)
-const showAssessBanner = computed(
-  () =>
-    !assessBannerDismissed.value &&
-    ((hskLevel.value === null && userMessageCount.value >= 3) || assessResult.value !== null),
+// onboarding 邀请显隐：还没设过档位就邀请测一测（不再要求先聊够几句）；
+// 点开诊断或手动撤下后不再出现。设了档位（含诊断采纳后）自然消失。
+const assessInviteDismissed = ref(false)
+const showAssessInvite = computed(
+  () => hskLevel.value === null && !assessInviteDismissed.value,
 )
-// 注：面板打开时整个对话视图（含横幅）已被 v-else 关掉，无需在这里再判面板。
-function dismissAssessBanner() {
-  assessBannerDismissed.value = true
-}
 
 // 进页面就把脚本列表拉好（选择面板要用）。
 onMounted(load)
@@ -225,11 +220,20 @@ async function loadVocab() {
         @close="vocabOpen = false"
         @changed="loadVocab"
       />
-      <!-- 对话视图（三个面板都关着）：onboarding 水平测评横幅（M5 Part C）浮在消息区上方 + 消息列表。
-           横幅仅在「没设过档位且聊够 3 句」或「刚估出结果待确认」时出现；点「估一下」估当前对话
-           → setHskLevel 同步 → 展示 HSK n → 「知道了」撤下。 -->
+      <!-- 对话视图（三个面板都关着）：onboarding 测评邀请（M5 Part C）浮在消息区上方 + 消息列表。
+           没设过档位就邀请「让小梅测一测」；点「测一测」打开诊断浮层（AssessDialog），
+           「以后再说」撤下这条邀请。诊断全程在浮层里，不进对话。 -->
       <template v-else>
-        <AssessBanner v-if="showAssessBanner" @done="dismissAssessBanner" />
+        <div
+          v-if="showAssessInvite"
+          class="assess-invite font-hand flex items-center gap-3 px-3 py-2 text-sm"
+        >
+          <span class="min-w-0 flex-1">要不要让小梅花一分钟，测测你的中文水平呀？</span>
+          <BaseButton variant="ghost" size="xs" @click="assessInviteDismissed = true">
+            以后再说
+          </BaseButton>
+          <BaseButton variant="outline" size="sm" @click="startAssess">测一测</BaseButton>
+        </div>
         <MessageList :messages="messages" :errors-by-index="errorsByIndex">
           <template #empty>
             跟小梅说点什么吧，比如「你好，我想练习中文」——或点右上角「选择场景」开始引导练习。
@@ -251,6 +255,10 @@ async function loadVocab() {
         @send="send"
       />
     </div>
+
+    <!-- 水平测评浮层（M5 Part C）：小梅自适应诊断问答；靠 useAssess.active 自控显隐，
+         浮在最上层（z-50），与三面板/对话并存，全程不进对话历史。 -->
+    <AssessDialog />
   </div>
 </template>
 
@@ -261,6 +269,15 @@ async function loadVocab() {
   border: 1.5px solid color-mix(in srgb, var(--warn) 45%, transparent);
   border-radius: var(--radius-card);
   color: var(--warn);
+  box-shadow: var(--shadow-soft);
+}
+
+/* onboarding 测评邀请：抹茶淡底轻横幅（同旧 assess-banner 语汇；派生色留 CSS） */
+.assess-invite {
+  background: color-mix(in srgb, var(--matcha) 8%, var(--paper));
+  border: 1.5px solid color-mix(in srgb, var(--matcha) 40%, transparent);
+  border-radius: var(--radius-card);
+  color: var(--ink);
   box-shadow: var(--shadow-soft);
 }
 </style>

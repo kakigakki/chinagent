@@ -7,10 +7,9 @@ import BaseToggle from '@/components/base/BaseToggle.vue'
 import { useAssess } from '@/composables/useAssess'
 import { autoRead, pinyinOn, setAutoRead, setPinyinOn, setSfxOn, sfxOn } from '@/lib/prefs'
 
-// M5 Part C：主动重测水平。读当前对话估档（结果经 setHskLevel 同步），和 onboarding
-// 横幅走同一套 useAssess 单例——不管从横幅还是这里触发，状态/结果/提示都一致。
-const { running: assessing, result: assessResult, error: assessError, canAssess, runAssess } =
-  useAssess()
+// M5 Part C：发起水平测评。点一下就打开小梅的自适应诊断浮层（AssessDialog）——
+// 和 onboarding 邀请走同一套 useAssess 单例的 start()，诊断过程全在浮层里进行。
+const { running: assessing, start: startAssess } = useAssess()
 </script>
 
 <template>
@@ -27,26 +26,17 @@ const { running: assessing, result: assessResult, error: assessError, canAssess,
     <BaseToggle :checked="sfxOn" @change="setSfxOn" />
   </label>
 
-  <!-- 测评水平（M5 Part C）：读当前对话估 HSK 档 → setHskLevel 同步。
-       聊够（≥3 句）才可点；不够时给提示。估完在下面展示「你大概是 HSK n（理由）」。 -->
+  <!-- 测评水平（M5 Part C）：点一下打开小梅的自适应诊断浮层（逐题问答后定档）。 -->
   <div class="assess-sect mt-2 pt-2">
     <BaseButton
       variant="outline"
       size="sm"
       class="w-full"
       :loading="assessing"
-      @click="runAssess"
+      @click="startAssess"
     >
       测评我的水平
     </BaseButton>
-    <p v-if="assessResult" class="mt-1 text-[0.78rem] leading-snug">
-      你大概是 <b>HSK {{ assessResult.hsk_level }}</b
-      ><span class="text-[var(--ink-soft)]">（{{ assessResult.reason }}）</span>
-    </p>
-    <p v-else-if="assessError" class="mt-1 text-[0.78rem] text-[var(--warn)]">{{ assessError }}</p>
-    <p v-else-if="!canAssess" class="mt-1 text-[0.75rem] text-[var(--ink-soft)]">
-      先跟小梅聊几句再测哦
-    </p>
   </div>
 
   <!-- 更换老师（Q7 插座）：V1 只有小梅——置灰列出，第二位老师到任前敬请期待 -->
