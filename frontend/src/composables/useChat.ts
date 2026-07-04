@@ -76,9 +76,13 @@ export function useChat() {
   // payload 不一定等于界面上的 messages（开场种子消息只进 payload、不显示）。
   async function runStream(payload: ChatMessage[]) {
     // autoRead 开着 → 气泡先藏着（渲染打字指示器），content 照常累积；关着 → 打字机流式照旧。
-    const msg: ChatMessage = { role: 'assistant', content: '', hidden: autoRead.value }
-    messages.value.push(msg)
+    messages.value.push({ role: 'assistant', content: '', hidden: autoRead.value })
     const idx = messages.value.length - 1
+    // ★ 必须从数组里**取回**这条消息再用：push 进响应式数组后，数组里存的是原对象，
+    // 但只有通过 messages.value[idx] 读出来的**代理**上的修改才会触发重渲染。
+    // 拿 push 前的原对象去 reveal（msg.hidden = false）= 改了数据、Vue 却收不到通知
+    // → 三点动画永远不消失（07-04 实战 bug：声音响了文字不出，就是这一行的锅）。
+    const msg = messages.value[idx]
     isLoading.value = true
     error.value = null
 
