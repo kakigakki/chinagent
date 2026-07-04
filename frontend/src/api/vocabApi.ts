@@ -10,13 +10,19 @@ export async function listVocab(): Promise<VocabOut[]> {
   return (await res.json()) as VocabOut[]
 }
 
-// POST /vocab {word}：加一个词。后端用 pypinyin + LLM 补拼音/日语释义再落库。
-// 同词已存在 → 后端原样返回（不覆盖已学进度）；LLM 失败 → 502。
-export async function addVocab(word: string): Promise<VocabOut> {
+// POST /vocab {word, source?, pinyin?, meaning_ja?}：加一个词。
+// - 只给 word（手动/推荐加词）：后端用 pypinyin + LLM 补拼音/日语释义再落库。
+// - M4.6 点词加词：把 /define 已算好的 pinyin+meaning_ja 一起传、source='clicked'，
+//   后端跳过 LLM 直接用（免二次 LLM）。缺省 source 仍是 'manual'。
+// 同词已存在 → 后端原样返回（不覆盖已学进度）；需要补义而 LLM 失败 → 502。
+export async function addVocab(
+  word: string,
+  opts?: { source?: VocabOut['source']; pinyin?: string; meaning_ja?: string },
+): Promise<VocabOut> {
   const res = await apiFetch('/vocab', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ word }),
+    body: JSON.stringify({ word, ...opts }),
   })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return (await res.json()) as VocabOut

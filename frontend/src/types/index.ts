@@ -83,6 +83,22 @@ export interface VocabCandidate {
   reason: string // 为什么推荐这个词（日语）
 }
 
+// ── 翻译辅助·理解侧（M4.6，对应后端 schemas/translate.py）──────────
+// 分词单元：t = 词（词/标点/外文片段），py = 词级带调拼音（如「银行」→「yín háng」）或 null。
+// py=null 的（标点/外文/空白）不可点、原样输出；有拼音的可点查义 + 套 ruby 注音。
+export interface SegmentToken {
+  t: string
+  py: string | null
+}
+
+// POST /define 的结果：词 + 拼音 + 语境日语义（"在这句里的意思"，非词典义）。
+// 加入生词本时把这三样一起传给 /vocab，免后端二次 LLM 补义。
+export interface WordDef {
+  word: string
+  pinyin: string
+  meaning_ja: string
+}
+
 // 一个完整脚本（对应后端 Script）。
 export interface Script {
   id: string
