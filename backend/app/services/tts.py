@@ -1,8 +1,10 @@
 """TTS 语音合成服务（M3.5）：文本 → mp3 字节。
 
 和 llm/client.py 同一套抽象思路：业务代码只调 synthesize()，供应商由配置
-（settings.tts_provider）决定，现在只有 OpenAI 一家——但分发结构先立好，
-将来接别家（Azure / ElevenLabs…）时加一个 _synthesize_xxx 分支即可，调用方零改动。
+（settings.tts_provider）决定。M3.5 立的钩子在 07-04 兑现：
+- openai：官方 SDK 的 audio.speech（默认，音色 nova=女声）
+- azure：Speech REST API + SSML（中文音色公认最强，默认晓晓=年轻女声）
+再接别家（ElevenLabs…）时加一个 _synthesize_xxx 分支即可，调用方零改动。
 
 成本对策（PRD §7：音频比文本贵）：进程内 LRU 缓存——同一句话只真合成一次，
 第二次直接回缓存字节。小梅的纠错"正确说法"、常用短句命中率会很高。
@@ -45,13 +47,51 @@ def _synthesize_openai(text: str) -> bytes:
     return response.content
 
 
+def _synthesize_azure(text: str) -> bytes:
+    """Azure Speech 语音合成：REST 一发入魂，不引入 SDK（httpx 本来就是 openai 的依赖）。
+
+    协议：POST https://{region}.tts.speech.microsoft.com/cognitiveservices/v1
+    - 鉴权走请求头 Ocp-Apim-Subscription-Key（订阅 key 直连，不用先换 token）。
+    - 请求体是 SSML（一种描述"怎么读"的 XML）：<voice name=音色>要读的话</voice>。
+      文本要做 XML 转义（`<` `&` 之类会破坏 SSML 结构）——用标准库 saxutils.escape。
+    - X-Microsoft-OutputFormat 指定输出 mp3（和 openai 路径保持同一格式，前端无感）。
+    """
+    from xml.sax.saxutils import escape
+
+    import httpx
+
+    if not (settings.azure_speech_key and settings.azure_speech_region):
+        raise RuntimeError("Azure TTS 未配置：需要 AZURE_SPEECH_KEY + AZURE_SPEECH_REGION（.env）")
+
+    ssml = (
+        f"<speak version='1.0' xml:lang='zh-CN'>"
+        f"<voice name='{settings.tts_voice}'>{escape(text)}</voice></speak>"
+    )
+    response = httpx.post(
+        f"https://{settings.azure_speech_region}.tts.speech.microsoft.com/cognitiveservices/v1",
+        content=ssml.encode("utf-8"),
+        headers={
+            "Ocp-Apim-Subscription-Key": settings.azure_speech_key,
+            "Content-Type": "application/ssml+xml",
+            "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+            "User-Agent": "chinagent",  # Azure 要求带 UA，缺了部分层级会 400
+        },
+        timeout=_TIMEOUT_SECONDS,
+    )
+    response.raise_for_status()  # 非 2xx 抛异常 → 路由层转 502 → 前端走浏览器兜底
+    return response.content
+
+
 # lru_cache：把「text → mp3 字节」的结果缓存在进程内，同参调用直接回缓存。📘[手册:㊲]
 # - maxsize=256：最多缓 256 句，满了淘汰最久没用的（LRU），内存可控（256 句 ≈ 几十 MB 顶天）。
 # - 参数只有 text（str 可哈希 ✓），返回 bytes（不可变，缓存安全 ✓）。
 # - 合成抛异常时 lru_cache **不缓存异常**——失败不会毒化缓存，下次重试照常真调。
+# - provider 是启动时定死的配置，不进缓存键（运行中不会变）。
 @functools.lru_cache(maxsize=256)
 def _synthesize_cached(text: str) -> bytes:
-    # 按 provider 分发（现在只有 openai；未知值也落到 openai，配置层已有默认）。
+    # 按 provider 分发；未知值落到 openai（配置层已有默认）。
+    if settings.tts_provider.lower() == "azure":
+        return _synthesize_azure(text)
     return _synthesize_openai(text)
 
 

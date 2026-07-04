@@ -56,11 +56,17 @@ class Settings(BaseSettings):
     # 数据库（M2.5）。SQLite，零运维；文件落在后端工作目录下。sqlite:/// 后跟相对路径。
     database_url: str = "sqlite:///./chinagent.db"  # ↔ DATABASE_URL
 
-    # TTS 语音合成（M3.5）。provider 现在只有 openai——字段先立着，是「provider 抽象」的
-    # 钩子（同 llm_provider 的思路：将来接别家时业务代码不用动，改配置即可）。
-    tts_provider: str = "openai"  # ↔ TTS_PROVIDER
-    chinagent_tts_model: str | None = None  # ↔ CHINAGENT_TTS_MODEL（覆盖默认 TTS 模型）
+    # TTS 语音合成（M3.5）。provider 钩子在 07-04 兑现：openai / azure 可切
+    # （同 llm_provider 的思路：业务代码不动，改配置即可）。
+    tts_provider: str = "openai"  # ↔ TTS_PROVIDER（"openai" | "azure"）
+    chinagent_tts_model: str | None = (
+        None  # ↔ CHINAGENT_TTS_MODEL（覆盖默认 TTS 模型，仅 openai 用）
+    )
     chinagent_tts_voice: str | None = None  # ↔ CHINAGENT_TTS_VOICE（覆盖默认音色）
+    # Azure Speech（中文音色公认最强）。两个都配了才可用：
+    # portal.azure.com → 创建「语音服务」资源（免费层 F0：每月 50 万字符神经语音）→ 密钥和区域。
+    azure_speech_key: str | None = None  # ↔ AZURE_SPEECH_KEY
+    azure_speech_region: str | None = None  # ↔ AZURE_SPEECH_REGION（如 japaneast）
 
     # @property：把方法当属性用（settings.provider 而不是 settings.provider()）。📘[手册:㉑]
     @property
@@ -88,8 +94,12 @@ class Settings(BaseSettings):
 
     @property
     def tts_voice(self) -> str:
-        # 音色：alloy 是 OpenAI 的中性自然音色，中文表现也自然；想换设 CHINAGENT_TTS_VOICE。
-        return self.chinagent_tts_voice or "alloy"
+        # 音色按 provider 取默认，都是**年轻女声**（小梅的人设：26 岁上海姑娘）：
+        # - openai：nova（自然的女声；alloy 偏中性，07-04 应用户要求换掉）
+        # - azure：晓晓（zh-CN-XiaoxiaoNeural）——中文 TTS 的招牌音色
+        if self.chinagent_tts_voice:
+            return self.chinagent_tts_voice
+        return "zh-CN-XiaoxiaoNeural" if self.tts_provider.lower() == "azure" else "nova"
 
     @property
     def langfuse_url(self) -> str:

@@ -49,6 +49,9 @@ uv run uvicorn app.main:app --reload   # 跑在 http://127.0.0.1:8000
 ```
 
 > 想不开前端、最快验证 AI 核心：`uv run python cli.py`（终端里直接和小梅聊）。
+> 语音（TTS）：默认 OpenAI nova 女声，零配置可用。想换 **Azure 晓晓**（中文音色最强、
+> 免费层每月 50 万字符）：portal.azure.com 建「语音服务」资源，.env 加
+> `TTS_PROVIDER=azure` + `AZURE_SPEECH_KEY=...` + `AZURE_SPEECH_REGION=japaneast`。
 > 代码风格：`uv run ruff format .` 格式化，`uv run ruff check .` 静态检查。
 
 ### 2. 前端（Vue）

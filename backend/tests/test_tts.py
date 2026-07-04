@@ -96,3 +96,49 @@ def test_synthesis_failure_returns_502_and_is_not_cached(client, monkeypatch):
     assert res.status_code == 200
     assert res.content == b"recovered"
     assert calls["n"] == 2
+
+
+# ── 4. Azure provider（07-04）：分发、SSML、未配置报错 ─────────────────
+def test_azure_provider_dispatch_and_ssml(client, monkeypatch):
+    """TTS_PROVIDER=azure 时走 Azure 分支；SSML 含晓晓音色 + XML 转义后的文本。"""
+    from app.core.config import settings
+
+    captured = {}
+
+    class FakeResponse:
+        content = b"azure-mp3"
+
+        def raise_for_status(self):
+            pass
+
+    def fake_post(url, content=None, headers=None, timeout=None):
+        captured["url"] = url
+        captured["ssml"] = content.decode("utf-8")
+        captured["key"] = headers["Ocp-Apim-Subscription-Key"]
+        return FakeResponse()
+
+    import httpx
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    monkeypatch.setattr(settings, "tts_provider", "azure")
+    monkeypatch.setattr(settings, "azure_speech_key", "test-key")
+    monkeypatch.setattr(settings, "azure_speech_region", "japaneast")
+
+    res = client.post("/tts", json={"text": "你好 <朋友> & 再见"})
+    assert res.status_code == 200
+    assert res.content == b"azure-mp3"
+    assert "japaneast.tts.speech.microsoft.com" in captured["url"]
+    assert "zh-CN-XiaoxiaoNeural" in captured["ssml"]  # 默认音色随 provider 切成晓晓
+    assert "&lt;朋友&gt; &amp;" in captured["ssml"]  # XML 转义生效，SSML 不会被文本弄坏
+    assert captured["key"] == "test-key"
+
+
+def test_azure_without_credentials_returns_502(client, monkeypatch):
+    """选了 azure 但没配 key/region → 明确报错 → 路由 502（前端走浏览器兜底）。"""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "tts_provider", "azure")
+    monkeypatch.setattr(settings, "azure_speech_key", None)
+    monkeypatch.setattr(settings, "azure_speech_region", None)
+
+    assert client.post("/tts", json={"text": "你好"}).status_code == 502
