@@ -14,7 +14,7 @@ chinagent/
    前端 fetch 流式读取后端的 SSE，逐字渲染（打字机效果）
 ```
 
-## 当前进度：M0~M4 完成；下一步见 ROADMAP（M3.5 语音 / M3.1 beat 状态机 / M4.5 生词本 择一）
+## 当前进度：M0~M4 + M3.1 完成；下一步见 ROADMAP（M3.5 语音 / M4.5 生词本 择一）
 
 已覆盖的 AI 应用工程技能：**调 LLM、流式输出（SSE）、prompt engineering 实战迭代、
 structured output / tool use、模型分工与参数调优、数据建模与按用户持久化、
@@ -72,6 +72,7 @@ npm run dev                   # 跑在 http://127.0.0.1:5173
 | **M2.9** ✅ | 对话质量冲刺（换模型 + prompt 重写 + 参数调优） | prompt 实战迭代 / 模型选型 |
 | **M3** ✅ | 错误记忆引擎（持久化 + SRS 回灌 + 弱点仪表盘） | memory / RAG / SRS |
 | **M4** ✅ | 评估 + 成本观测（黄金集 + 跑分 CLI + 模型定稿） | eval / observability |
+| **M3.1** ✅ | beat 状态机代码化 + HSK 档位 | agent 显式状态机 / 编排 |
 | 进阶 | 语音 + 声调评分 | ASR / speech |
 
 ## 设计文档
