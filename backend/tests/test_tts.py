@@ -136,7 +136,7 @@ def test_azure_provider_dispatch_and_ssml(client, monkeypatch):
     assert res.status_code == 200
     assert res.content == b"azure-mp3"
     assert "japaneast.tts.speech.microsoft.com" in captured["url"]
-    assert "zh-CN-XiaoxiaoNeural" in captured["ssml"]  # 默认音色随 provider 切成晓晓
+    assert "zh-CN-XiaoshuangNeural" in captured["ssml"]  # 默认音色随 provider 切成晓双（可爱人设）
     assert "&lt;朋友&gt; &amp;" in captured["ssml"]  # XML 转义生效，SSML 不会被文本弄坏
     assert captured["key"] == "test-key"
 

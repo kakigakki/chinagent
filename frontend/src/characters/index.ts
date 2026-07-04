@@ -45,7 +45,7 @@ function defineCharacter(base: Omit<Character, 'images' | 'placeholder'>): Chara
 }
 
 export const CHARACTERS: Character[] = [
-  defineCharacter({ id: 'xiaomei', name: '小梅', tagline: '喫茶店的中文老师', accent: '#C96F4A' }),
+  defineCharacter({ id: 'xiaomei', name: '小梅', tagline: '一起学中文的小伙伴', accent: '#C96F4A' }),
 ]
 
 // 当前登台的老师。V1 固定小梅；将来「更换老师」= 改这个 ref。

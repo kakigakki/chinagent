@@ -94,12 +94,12 @@ class Settings(BaseSettings):
 
     @property
     def tts_voice(self) -> str:
-        # 音色按 provider 取默认，都是**年轻女声**（小梅的人设：26 岁上海姑娘）：
-        # - openai：nova（自然的女声；alloy 偏中性，07-04 应用户要求换掉）
-        # - azure：晓晓（zh-CN-XiaoxiaoNeural）——中文 TTS 的招牌音色
+        # 音色按 provider 取默认，配合小梅的**可爱小女孩**人设（07-04 改版）：
+        # - azure：晓双（zh-CN-XiaoshuangNeural）——儿童系可爱音，且唯一带 chat 风格（对话更自然）
+        # - openai：nova（女声；OpenAI 没有等价的儿童音，够用）
         if self.chinagent_tts_voice:
             return self.chinagent_tts_voice
-        return "zh-CN-XiaoxiaoNeural" if self.tts_provider.lower() == "azure" else "nova"
+        return "zh-CN-XiaoshuangNeural" if self.tts_provider.lower() == "azure" else "nova"
 
     @property
     def langfuse_url(self) -> str:
