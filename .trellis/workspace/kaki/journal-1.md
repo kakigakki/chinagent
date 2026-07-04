@@ -85,3 +85,8 @@
 - 并发关键：chat 记录浮现、detect 判定用 respect_cooldown=False 不记录——避免 chat 刚标记就把 detect 判定集挖空的竞态。设计里写死，子 agent 落实对了。
 - SRS 常量/初始延迟共用 srs.py，错误/生词同构（apply_to_row 复用延续）。删 dev 库重建（加了两列，SQLite 不能 ALTER）。tests 115→124。未动 detect prompt，evals 免跑。
 - phase 2 待做：集中复习模式、生词自然复现自动判定。
+
+## 2026-07-04 M4.6 翻译辅助 V1（工程完了、签收待）
+- 「对话只用中文」砍掉的理解逃生通道的受控补偿：①点词查义(jieba分词+语境日语义，图书馆→としょかん)②整句翻译(訳折叠)③点词→生词本source=clicked(带define的拼音/释义免二次LLM)。实测端到端通(research/translate-demo.md)。
+- 关键设计：/segment 一次返「分词+每词拼音」→ 点词与拼音注音干净共存（一次调用满足两者）。铁律守住：翻译/查义只在展示层，不写回 messages/payload。
+- 又一次践行 popover 两教训（不套 out-in Transition、不加常开 display）。tests 124→133，未动 detect prompt evals 免跑。phase2：埋点+日→中假门。

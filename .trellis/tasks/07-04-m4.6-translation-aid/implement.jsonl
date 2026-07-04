@@ -1,0 +1,4 @@
+{"file": "docs/discovery-translation.md", "reason": "M4.6 的发现/假设/设计铁律来源"}
+{"file": "docs/ROADMAP.md", "reason": "M4.6 节步骤"}
+{"file": "backend/app/services/vocab.py", "reason": "复用 word_pinyin/fill_word/complete_structured 的模式"}
+{"file": "backend/app/services/pinyin.py", "reason": "拼音复用"}
