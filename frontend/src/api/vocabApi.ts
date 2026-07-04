@@ -1,0 +1,45 @@
+// 生词本接口封装（M4.5，传输层）。仿 errorApi：薄薄一层，只管拼请求 + 解析，
+// 落库/SRS 全在后端。user_id 由 http.ts 的 apiFetch 统一注入 X-User-Id 头。
+import { apiFetch } from './http'
+import type { VocabCandidate, VocabOut } from '@/types'
+
+// GET /vocab：取当前用户的所有生词（后端按 added_at 倒序）。生词本面板的数据源。
+export async function listVocab(): Promise<VocabOut[]> {
+  const res = await apiFetch('/vocab')
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return (await res.json()) as VocabOut[]
+}
+
+// POST /vocab {word}：加一个词。后端用 pypinyin + LLM 补拼音/日语释义再落库。
+// 同词已存在 → 后端原样返回（不覆盖已学进度）；LLM 失败 → 502。
+export async function addVocab(word: string): Promise<VocabOut> {
+  const res = await apiFetch('/vocab', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ word }),
+  })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return (await res.json()) as VocabOut
+}
+
+// DELETE /vocab/{id}：删一个词（后端带 user_id 校验，越权/不存在 → 404）。
+export async function deleteVocab(id: number): Promise<void> {
+  const res = await apiFetch(`/vocab/${id}`, { method: 'DELETE' })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+}
+
+// POST /vocab/suggest {count, hsk_level?}：让小梅推荐 N 个候选词。
+// **只返候选、不落库**——用户在前端勾选后，再对每个词各调一次 addVocab(word)。
+export async function suggestVocab(
+  count = 5,
+  hskLevel?: number | null,
+): Promise<VocabCandidate[]> {
+  const res = await apiFetch('/vocab/suggest', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ count, hsk_level: hskLevel ?? null }),
+  })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const data = (await res.json()) as { candidates: VocabCandidate[] }
+  return data.candidates
+}

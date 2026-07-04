@@ -2,15 +2,17 @@
 // 根组件：只做「布局 + 状态编排」，UI 细节都拆进了 components/。
 import { computed, onMounted, ref } from 'vue'
 import { fetchMyErrors } from '@/api/errorApi'
+import { listVocab } from '@/api/vocabApi'
 import ChatHeader from '@/components/chat/ChatHeader.vue'
 import ChatInput from '@/components/chat/ChatInput.vue'
 import MessageList from '@/components/chat/MessageList.vue'
 import WeaknessPanel from '@/components/error/WeaknessPanel.vue'
 import ScriptPicker from '@/components/script/ScriptPicker.vue'
 import StageView from '@/components/stage/StageView.vue'
+import VocabPanel from '@/components/vocab/VocabPanel.vue'
 import { useChat } from '@/composables/useChat'
 import { useScripts } from '@/composables/useScripts'
-import type { Script, StoredErrorOut } from '@/types'
+import type { Script, StoredErrorOut, VocabOut } from '@/types'
 
 const {
   messages,
@@ -44,6 +46,12 @@ const weaknessRows = ref<StoredErrorOut[]>([])
 const weaknessLoading = ref(false)
 const weaknessError = ref<string | null>(null)
 
+// 生词本面板（M4.5）：第三个同级互斥面板。picker / weakness / vocab 三者只能开一个。
+const vocabOpen = ref(false)
+const vocabRows = ref<VocabOut[]>([])
+const vocabLoading = ref(false)
+const vocabError = ref<string | null>(null)
+
 // 当前激活的脚本对象（按 id 在列表里找），传给顶部栏显示场景与目标。
 const activeScript = computed<Script | undefined>(() =>
   scripts.value.find((s) => s.id === scriptId.value),
@@ -51,7 +59,8 @@ const activeScript = computed<Script | undefined>(() =>
 
 function openPicker() {
   load() // 兜底：万一首次加载失败，打开时再拉一次
-  weaknessOpen.value = false // 互斥：关掉弱点面板
+  weaknessOpen.value = false // 互斥：关掉另两个面板
+  vocabOpen.value = false
   pickerOpen.value = true
 }
 function onSelect(id: string) {
@@ -65,7 +74,8 @@ function onExit() {
 
 // 打开弱点面板：每次打开都重新拉一遍 /errors（数据每轮对话都可能变，别用缓存）。
 async function openWeakness() {
-  pickerOpen.value = false // 互斥：关掉场景选择面板
+  pickerOpen.value = false // 互斥：关掉另两个面板
+  vocabOpen.value = false
   weaknessOpen.value = true
   weaknessLoading.value = true
   weaknessError.value = null
@@ -75,6 +85,27 @@ async function openWeakness() {
     weaknessError.value = e instanceof Error ? e.message : String(e)
   } finally {
     weaknessLoading.value = false
+  }
+}
+
+// 打开生词本面板：同样每次打开重新拉 /vocab（加/删词后数据会变）。
+async function openVocab() {
+  pickerOpen.value = false // 互斥：关掉另两个面板
+  weaknessOpen.value = false
+  vocabOpen.value = true
+  await loadVocab()
+}
+
+// 拉生词列表（openVocab 首次拉 + 面板内加/删词后刷新都用它）。
+async function loadVocab() {
+  vocabLoading.value = true
+  vocabError.value = null
+  try {
+    vocabRows.value = await listVocab()
+  } catch (e) {
+    vocabError.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    vocabLoading.value = false
   }
 }
 </script>
@@ -101,6 +132,7 @@ async function openWeakness() {
         @open-picker="openPicker"
         @exit-script="onExit"
         @open-weakness="openWeakness"
+        @open-vocab="openVocab"
         @update-hsk="setHskLevel"
       />
 
@@ -124,6 +156,15 @@ async function openWeakness() {
         :error="weaknessError"
         @close="weaknessOpen = false"
       />
+      <VocabPanel
+        v-else-if="vocabOpen"
+        :rows="vocabRows"
+        :loading="vocabLoading"
+        :error="vocabError"
+        :hsk-level="hskLevel"
+        @close="vocabOpen = false"
+        @changed="loadVocab"
+      />
       <MessageList v-else :messages="messages" :errors-by-index="errorsByIndex">
         <template #empty>
           跟小梅说点什么吧，比如「你好，我想练习中文」——或点右上角「选择场景」开始引导练习。
@@ -136,7 +177,7 @@ async function openWeakness() {
 
       <ChatInput
         v-model="input"
-        :disabled="isLoading || pickerOpen || weaknessOpen"
+        :disabled="isLoading || pickerOpen || weaknessOpen || vocabOpen"
         :loading="isLoading"
         @send="send"
       />

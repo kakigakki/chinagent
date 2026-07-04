@@ -58,6 +58,30 @@ export interface StoredErrorOut extends ErrorRecord {
   last_seen_at: string // 最近一次犯错时间（同上）
 }
 
+// ── 生词本（M4.5，对应后端 schemas/vocab.py）──────────────────────
+// 一条落库的生词（GET /vocab 的行）：词 + 拼音 + 日语释义 + 来源 + SRS 进度。
+// SRS 字段（mastery_state / interval_days / next_review_at）与 StoredErrorOut 同构，
+// 复用 srs.py 的调度器——生词本是「错误记忆」的兄弟，从「改错」扩展到「学新」。
+export interface VocabOut {
+  id: number
+  word: string
+  pinyin: string
+  meaning_ja: string // 日语释义
+  source: 'clicked' | 'manual' | 'suggested' // 来源：点词加(M4.6预留) / 手动 / 小梅推荐
+  mastery_state: MasteryState
+  interval_days: number // 当前复习间隔（天）
+  next_review_at: string // 下次该复习的时间（ISO 字符串，naive UTC）
+  added_at: string // 加入生词本的时间（同上）
+}
+
+// POST /vocab/suggest 返回的一个候选词（小梅按目标/水平推荐，**不落库**，用户勾选才加）。
+export interface VocabCandidate {
+  word: string
+  pinyin: string
+  meaning_ja: string
+  reason: string // 为什么推荐这个词（日语）
+}
+
 // 一个完整脚本（对应后端 Script）。
 export interface Script {
   id: string

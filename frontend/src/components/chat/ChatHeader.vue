@@ -24,6 +24,7 @@ const emit = defineEmits<{
   openPicker: []
   exitScript: []
   openWeakness: []
+  openVocab: []
   updateHsk: [level: number | null]
 }>()
 
@@ -100,6 +101,9 @@ function onPopToggle(event: Event) {
 
       <BaseButton variant="ghost" size="sm" :disabled="loading" @click="$emit('openWeakness')">
         我的弱点
+      </BaseButton>
+      <BaseButton variant="ghost" size="sm" :disabled="loading" @click="$emit('openVocab')">
+        生词本
       </BaseButton>
       <BaseButton
         v-if="activeScript"
