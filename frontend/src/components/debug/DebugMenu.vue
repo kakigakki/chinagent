@@ -19,6 +19,7 @@ const ACTIONS: { id: string; label: string }[] = [
   { id: 'review-preview-2', label: '🎴 预览复习（2 张）' },
   { id: 'review-preview-5', label: '🎴 预览复习（5 张）' },
   { id: 'review-preview-10', label: '🎴 预览复习（10 张）' },
+  { id: 'assess-result-preview', label: '🔮 预览测评定档' },
   { id: 'sfx-fanfare', label: '🎺 音效 fanfare（通关）' },
   { id: 'sfx-chime', label: '🔮 音效 chime（测评定档）' },
   { id: 'sfx-ding', label: '🔔 音效 ding（beat 通过）' },

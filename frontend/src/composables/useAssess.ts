@@ -107,6 +107,24 @@ export function useAssess() {
     close()
   }
 
+  // Debug：预览「定档揭晓」——先亮一张假题卡，~0.6s 后翻成结果，
+  // 让 AssessView 的 watch(result) 自然触发 chime + 弹入 + 小彩带（和真实揭晓同一路径）。
+  function loadDebugResult() {
+    error.value = null
+    result.value = null
+    running.value = false
+    question.value = '（调试）これは診断プレビューです'
+    index.value = 1
+    active.value = true
+    window.setTimeout(() => {
+      question.value = null
+      result.value = {
+        hsk_level: 4,
+        reason: '（调试）自然に受け答えでき、複文も使えています。HSK4 くらいと見ました。',
+      }
+    }, 600)
+  }
+
   // 关掉浮层并清状态（跳过测评 / 采纳后 / 出错关闭都走这里）。
   function close() {
     active.value = false
@@ -134,5 +152,6 @@ export function useAssess() {
     retry,
     apply,
     close,
+    loadDebugResult,
   }
 }

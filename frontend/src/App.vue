@@ -61,6 +61,7 @@ const {
   question: assessQuestion,
   submit: assessSubmit,
   close: assessClose,
+  loadDebugResult: loadAssessDebugResult,
 } = useAssess()
 wireAssess(setHskLevel)
 
@@ -303,6 +304,9 @@ function onDebugAction(id: string) {
       break
     case 'review-preview-10':
       loadReviewDebugDeck(10)
+      break
+    case 'assess-result-preview':
+      loadAssessDebugResult()
       break
     case 'sfx-page':
       page()
