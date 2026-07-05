@@ -255,6 +255,31 @@ function synthStamp() {
   noise.stop(t + dur + 0.02)
 }
 
+/** 换卡「刷」（复习/测评切下一张）：一段极短白噪声过带通高扫，比 page 更短更脆——纸片滑开的一下。 */
+function synthCard() {
+  const c = ensure()
+  if (!c || !master) return
+  const t = c.currentTime
+  const dur = 0.09
+  const buffer = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  const src = c.createBufferSource()
+  src.buffer = buffer
+  const bp = c.createBiquadFilter()
+  bp.type = 'bandpass'
+  bp.Q.value = 0.9
+  bp.frequency.setValueAtTime(1400, t) // 起点比 page 高
+  bp.frequency.exponentialRampToValueAtTime(3200, t + dur) // 快速上扫，脆
+  const gain = c.createGain()
+  gain.gain.setValueAtTime(0.0001, t)
+  gain.gain.exponentialRampToValueAtTime(0.55, t + 0.008)
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+  src.connect(bp).connect(gain).connect(master)
+  src.start(t)
+  src.stop(t + dur + 0.02)
+}
+
 // ── 公开分发器：文件优先、合成兜底 ────────────────────────────────────
 // 放了 assets/sfx/<name>.{mp3,ogg,wav} → 播文件；没放 → 回退上面的合成实现。
 // 调用方（ErrorCardList / useChat / DebugMenu）只认这 5 个名字，无需关心走文件还是合成。
@@ -275,4 +300,7 @@ export function page() {
 }
 export function stamp() {
   if (!playFile('stamp')) synthStamp()
+}
+export function card() {
+  if (!playFile('card')) synthCard()
 }

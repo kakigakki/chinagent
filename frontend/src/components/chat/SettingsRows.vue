@@ -8,8 +8,8 @@ import { useAssess } from '@/composables/useAssess'
 import { autoRead, pinyinOn, setAutoRead, setPinyinOn, setSfxOn, sfxOn } from '@/lib/prefs'
 import { locale, setLocale, t } from '@/lib/i18n'
 
-// M5 Part C：发起水平测评。点一下就打开小梅的自适应诊断浮层（AssessDialog）——
-// 和 onboarding 邀请走同一套 useAssess 单例的 start()，诊断过程全在浮层里进行。
+// M5 Part C：发起水平测评。点一下打开测评视图（内容列面板 AssessView）——
+// 和 onboarding 邀请走同一套 useAssess 单例的 start()；App 的 watcher 负责互斥关掉其它视图。
 const { running: assessing, start: startAssess } = useAssess()
 
 // 语言切换（i18n）：JA 默认 / ZH 可选，切换即时生效 + 持久化。

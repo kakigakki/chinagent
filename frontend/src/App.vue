@@ -4,7 +4,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { fetchMyErrors } from '@/api/errorApi'
 import { listVocab } from '@/api/vocabApi'
 import BaseButton from '@/components/base/BaseButton.vue'
-import AssessDialog from '@/components/chat/AssessDialog.vue'
+import AssessView from '@/components/assess/AssessView.vue'
 import ChatHeader from '@/components/chat/ChatHeader.vue'
 import ChatInput from '@/components/chat/ChatInput.vue'
 import MessageList from '@/components/chat/MessageList.vue'
@@ -15,7 +15,7 @@ import ScriptCelebration from '@/components/script/ScriptCelebration.vue'
 import ScriptClearedCard from '@/components/script/ScriptClearedCard.vue'
 import Confetti from '@/components/effects/Confetti.vue'
 import DebugMenu from '@/components/debug/DebugMenu.vue'
-import ReviewDialog from '@/components/review/ReviewDialog.vue'
+import ReviewView from '@/components/review/ReviewView.vue'
 import StageView from '@/components/stage/StageView.vue'
 import VocabPanel from '@/components/vocab/VocabPanel.vue'
 import { useAssess } from '@/composables/useAssess'
@@ -26,7 +26,7 @@ import { deleteScript, fetchCompletions, saveScript } from '@/api/scriptApi'
 import { debugEnabled } from '@/lib/debug'
 import { dispGoals, dispTitle } from '@/lib/scriptDisplay'
 import { t } from '@/lib/i18n'
-import { ding, fanfare, page, paper, stamp } from '@/lib/sfx'
+import { card, ding, fanfare, page, paper, stamp } from '@/lib/sfx'
 import type { CharaState } from '@/characters'
 import type { ChatMessage, ErrorRecord, Script, StoredErrorOut, VocabOut } from '@/types'
 
@@ -53,17 +53,30 @@ const {
 } = useChat()
 const { scripts, loading: scriptsLoading, error: scriptsError, load, reload } = useScripts()
 
-// M5 Part C：把水平测评单例接上 setHskLevel（诊断结果经 setHskLevel 同步下拉/请求）。
-// 诊断本身在 AssessDialog 浮层里进行，不读也不写对话；这里只提供触发与写档口径。
-const { wire: wireAssess, start: startAssess } = useAssess()
+// M5 Part C / 卡牌重构：测评做成内容列面板（AssessView），作答走底部共享输入 → assessSubmit。
+const {
+  wire: wireAssess,
+  start: startAssess,
+  active: assessActive,
+  running: assessRunning,
+  question: assessQuestion,
+  result: assessResult,
+  submit: assessSubmit,
+  close: assessClose,
+} = useAssess()
 wireAssess(setHskLevel)
 
-// M4.7 二期 B：翻卡复习。open 打开浮层（内部会 loadSummary）；summary 供顶栏「复习」到期徽章。
-// 复习浮层关闭后（active true→false）刷新一次徽章（刚练过的项 next_review_at 后推、到期数会变）。
+// M4.7 二期 B / 卡牌重构：复习做成内容列面板（ReviewView），作答走底部共享输入 → reviewSubmit。
+// summary 供顶栏「复习」到期徽章；关闭后（active true→false）刷新徽章。
 const {
   open: openReview,
   summary: reviewSummary,
   active: reviewActive,
+  stage: reviewStage,
+  running: reviewRunning,
+  answered: reviewAnswered,
+  submit: reviewSubmit,
+  close: reviewClose,
   loadSummary: loadReviewSummary,
   loadDebugDeck: loadReviewDebugDeck,
 } = useReview()
@@ -109,12 +122,64 @@ const activeScript = computed<Script | undefined>(() =>
   scripts.value.find((s) => s.id === scriptId.value),
 )
 
+// 互斥：内容列同时只显示一个视图（三浏览面板 + 测评 + 复习 + 对话）。
+// 三浏览面板用 App 的布尔 ref；测评/复习用各自 composable 的 active——打开任一个都要关掉其它全部。
+function closeBrowsePanels() {
+  pickerOpen.value = false
+  weaknessOpen.value = false
+  vocabOpen.value = false
+}
+
 function openPicker() {
   load() // 兜底：万一首次加载失败，打开时再拉一次
-  weaknessOpen.value = false // 互斥：关掉另两个面板
+  weaknessOpen.value = false
   vocabOpen.value = false
+  assessClose() // 互斥：关掉测评/复习
+  reviewClose()
   pickerOpen.value = true
 }
+
+// 测评/复习激活时集中执行互斥（也覆盖 SettingsRows 里直接 start 的路径）：关掉其它视图。
+watch(assessActive, (on) => {
+  if (on) {
+    closeBrowsePanels()
+    reviewClose()
+  }
+})
+watch(reviewActive, (on) => {
+  if (on) {
+    closeBrowsePanels()
+    assessClose()
+  }
+})
+
+// ── 底部共享输入框：按当前模式路由提交 + 禁用/占位（为将来「按住说话」也铺路）─────────────
+// 提交去向：测评→答当前题 / 复习→答当前卡 / 否则→发聊天。
+function onComposerSend() {
+  const text = input.value.trim()
+  if (!text) return
+  if (assessActive.value) {
+    assessSubmit(text)
+    input.value = ''
+  } else if (reviewActive.value) {
+    reviewSubmit(text)
+    input.value = ''
+  } else {
+    send() // 自由聊天：send 自己读 input.value 并清空
+  }
+}
+// 何时禁用输入：浏览面板开(不作答) / 测评在转圈·出结果·还没拿到题 / 复习在转圈·已答·不在答题阶段 / 对话的已通关态。
+const inputDisabled = computed(() => {
+  if (pickerOpen.value || weaknessOpen.value || vocabOpen.value) return true
+  if (assessActive.value) return assessRunning.value || !!assessResult.value || !assessQuestion.value
+  if (reviewActive.value) return reviewRunning.value || reviewAnswered.value || reviewStage.value !== 'quiz'
+  return cleared.value
+})
+const inputPlaceholder = computed(() => {
+  if (assessActive.value) return t('assess.answerPlaceholder')
+  if (reviewActive.value) return t('review.answerPlaceholder')
+  return t('chat.placeholder')
+})
 function onSelect(id: string) {
   pickerOpen.value = false
   // 带上**本地化后**的目标清单 + 标题给闯关层（任务清单 / 庆祝浮层用）——按当前语言取 _ja/中文。
@@ -226,6 +291,9 @@ function onDebugAction(id: string) {
     case 'sfx-stamp':
       stamp()
       break
+    case 'sfx-card':
+      card()
+      break
     case 'review-preview':
       loadReviewDebugDeck()
       break
@@ -256,6 +324,8 @@ async function onDeleteScript(id: string) {
 async function openWeakness() {
   pickerOpen.value = false // 互斥：关掉另两个面板
   vocabOpen.value = false
+  assessClose() // 互斥：关掉测评/复习
+  reviewClose()
   weaknessOpen.value = true
   await loadWeakness()
 }
@@ -277,6 +347,8 @@ async function loadWeakness() {
 async function openVocab() {
   pickerOpen.value = false // 互斥：关掉另两个面板
   weaknessOpen.value = false
+  assessClose() // 互斥：关掉测评/复习
+  reviewClose()
   vocabOpen.value = true
   await loadVocab()
 }
@@ -312,6 +384,7 @@ async function loadVocab() {
         :beat-index="beatIndex"
         :happy="!!celebration || cleared"
         :debug-state="debugStageState"
+        :force-collapse="assessActive || reviewActive"
       />
     </div>
 
@@ -368,9 +441,11 @@ async function loadVocab() {
         @close="vocabOpen = false"
         @changed="loadVocab"
       />
-      <!-- 对话视图（三个面板都关着）：onboarding 测评邀请（M5 Part C）浮在消息区上方 + 消息列表。
-           没设过档位就邀请「让小梅测一测」；点「测一测」打开诊断浮层（AssessDialog），
-           「以后再说」撤下这条邀请。诊断全程在浮层里，不进对话。 -->
+      <!-- 测评 / 复习：内容列独立视图（卡牌重构，不再是浮层）；作答走底部共享输入框。 -->
+      <AssessView v-else-if="assessActive" />
+      <ReviewView v-else-if="reviewActive" />
+      <!-- 对话视图（面板/测评/复习都关着）：onboarding 测评邀请浮在消息区上方 + 消息列表。
+           没设过档位就邀请「让小梅测一测」；点「测一测」打开测评视图。 -->
       <template v-else>
         <div
           v-if="showAssessInvite"
@@ -407,20 +482,17 @@ async function loadVocab() {
       <!-- disabled 只在面板打开时禁用输入；回复中（isLoading）**不禁用** textarea——
            这样发送后焦点不丢、还能继续打字（send 事件在 useChat 里有 isLoading 守卫，
            不会真的并发发送）。isLoading 只驱动「寄出」邮戳转圈。 -->
+      <!-- 底部共享输入框：自由聊天 / 测评作答 / 复习作答 三模式共用，按模式路由提交（onComposerSend）。
+           浏览面板 / 测评转圈或出结果 / 复习已答等场景禁用（inputDisabled）；占位随模式变。
+           以后改「按住说话」语音输入，三模式一起获得。 -->
       <ChatInput
         v-model="input"
-        :disabled="pickerOpen || weaknessOpen || vocabOpen || cleared"
+        :disabled="inputDisabled"
         :loading="isLoading"
-        @send="send"
+        :placeholder="inputPlaceholder"
+        @send="onComposerSend"
       />
     </div>
-
-    <!-- 水平测评浮层（M5 Part C）：小梅自适应诊断问答；靠 useAssess.active 自控显隐，
-         浮在最上层（z-50），与三面板/对话并存，全程不进对话历史。 -->
-    <AssessDialog />
-
-    <!-- 翻卡复习浮层（M4.7 二期 B）：靠 useReview.active 自控显隐，全程不进对话历史。 -->
-    <ReviewDialog />
 
     <!-- 脚本通关庆祝浮层：全目标达成时（celebration 置位）全屏强正反馈；「继续」进已通关态。 -->
     <ScriptCelebration

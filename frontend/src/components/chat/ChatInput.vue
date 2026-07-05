@@ -8,7 +8,10 @@ import { t } from '@/lib/i18n'
 const text = defineModel<string>({ required: true })
 // disabled：面板打开时禁用（不含 isLoading——回复中仍可继续打字，focus 不丢）。
 // loading：小梅回复中，仅让「寄出」邮戳转圈+禁点，textarea 照常可输入。
-const props = defineProps<{ disabled?: boolean; loading?: boolean }>()
+// placeholder：按模式变（自由聊天 / 测评作答 / 复习作答）；不传就用聊天默认。
+const props = withDefaults(defineProps<{ disabled?: boolean; loading?: boolean; placeholder?: string }>(), {
+  placeholder: '',
+})
 const emit = defineEmits<{ send: [] }>()
 
 const inputEl = ref<HTMLTextAreaElement | null>(null)
@@ -56,7 +59,7 @@ function onKeydown(e: KeyboardEvent) {
       :disabled="disabled"
       rows="1"
       class="composer-input flex-1 resize-none overflow-y-hidden border-0 px-[0.55rem] py-[0.35rem] text-[var(--ink)]"
-      :placeholder="t('chat.placeholder')"
+      :placeholder="placeholder || t('chat.placeholder')"
       @keydown="onKeydown"
     />
     <!-- 寄出邮戳：圆形抹茶按钮 + 纸飞机。空/回复中/面板开 → 禁用。 -->

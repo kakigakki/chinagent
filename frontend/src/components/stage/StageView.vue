@@ -28,6 +28,8 @@ const props = defineProps<{
   happy?: boolean
   // Debug 菜单强制指定的立绘状态（预览各态）；非空时覆盖一切。null = 不覆盖。
   debugState?: CharaState | null
+  // 外部强制折叠（移动端进测评/复习时腾竖向空间给卡牌）；桌面端无视折叠、永远全尺寸。
+  forceCollapse?: boolean
 }>()
 
 const chara = activeCharacter
@@ -95,10 +97,12 @@ const sceneUrl = computed(
 
 // ── 移动端折叠（<lg 专用；桌面永远全尺寸，折叠按钮也藏掉） ──────
 const COLLAPSE_KEY = 'chinagent_stage_collapsed'
-const collapsed = ref(localStorage.getItem(COLLAPSE_KEY) === '1')
+const userCollapsed = ref(localStorage.getItem(COLLAPSE_KEY) === '1')
+// 实际折叠 = 用户手动折叠 或 外部强制（测评/复习时）。
+const collapsed = computed(() => userCollapsed.value || !!props.forceCollapse)
 function toggleCollapsed() {
-  collapsed.value = !collapsed.value
-  localStorage.setItem(COLLAPSE_KEY, collapsed.value ? '1' : '0')
+  userCollapsed.value = !userCollapsed.value
+  localStorage.setItem(COLLAPSE_KEY, userCollapsed.value ? '1' : '0')
 }
 </script>
 

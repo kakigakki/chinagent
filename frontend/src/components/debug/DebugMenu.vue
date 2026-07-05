@@ -22,6 +22,7 @@ const ACTIONS: { id: string; label: string }[] = [
   { id: 'sfx-paper', label: '📃 音效 paper（错题便签）' },
   { id: 'sfx-page', label: '📄 音效 page（场景开场）' },
   { id: 'sfx-stamp', label: '🩹 音效 stamp（复习盖章）' },
+  { id: 'sfx-card', label: '🃏 音效 card（换卡）' },
   { id: 'chara-cycle', label: '🎭 立绘态循环' },
 ]
 
