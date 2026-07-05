@@ -1,19 +1,32 @@
-# M4.7二期B：翻卡复习模式(翻卡+盖章)
+# PRD：M4.7 二期 B —— 翻卡复习模式（翻卡 + 盖章）
 
-## Goal
+## 背景
 
-专门的翻卡复习浮层:选复习量少5/中10/大全部(上限30)→POST /review/start捞到期(弱点+生词合并、最过期优先、放宽cooldown)批量出题→翻手写便签卡答题→POST /review/grade独立判官判分,对了盖红章+mark_reviewed(SRS进档)+飞卡,错了给正确说法+跳过(SRS不动)→清完集章式庆祝。顶栏/菜单加复习入口+到期数徽章(GET /review/summary)。被动注入照留。翻卡/盖章/飞卡动效进Debug菜单。依赖A。
+被动注入让小梅在自由聊天里自然复现你的错（一期已加冷却防轰炸），但"守株待兔等它冒出来"
+不可靠。补一个**主动、集中的复习流**：用户想练时一次把到期项刷掉。设计成延续世界观又有
+自己特色的「小梅的错题本 · 翻卡复习」——翻手写便签卡、答对盖红章、牌堆变薄、清完集章庆祝。
 
-## Requirements
+## 需求 / 验收标准
 
-- TBD
+1. **入口 + 到期徽章**：顶栏 + 手机菜单加「复习」入口；`GET /review/summary` 给到期数
+   （弱点 + 生词），入口带小徽章；到期 0 时无徽章、点开给「今天没有要复习的啦～」空状态。
+2. **开场选量**：进复习先选复习量 **少(5) / 中(10) / 大(全部到期, 上限 30)**。
+3. **发牌**：`POST /review/start {size}` → 后端捞到期项（弱点 + 生词**合并一叠**、最过期优先、
+   **放宽 cooldown**（只按 next_review_at ≤ now），取 size 张）→ **一次批量 LLM** 给每张卡生成
+   小梅的题 → 返回整叠 + 记 `record_surfaced`。到期不足按现有的来；一张都没有 → 空状态。
+4. **翻卡答题**：一叠手写便签背朝上；翻开显示小梅的题；下方便签作答提交。
+5. **判分**：`POST /review/grade {card, answer}` → **独立判官**（不碰 detect）判对错 + 一句反馈。
+   - **对** → 盖红章「啪」+ 卡飞走 + `mark_reviewed`（错误按 dedup_key / 生词按 word，SRS 进一档）。
+   - **错** → 给正确说法 + 「跳过」→ SRS **不动**（下次到期再来），进下一张。
+6. **收尾**：清完整叠 → 集章卡满式**通关庆祝**（复用 Confetti + fanfare）。牌堆变薄 = 进度。
+7. **被动注入照留**（共享 SRS：复习过的项 next_review_at 后推，被动那边自然不再马上冒，不打架）。
+8. 判分/出题/取数任一步失败 → 不崩不卡死；出题失败给可重试/退出，判分失败可重试。
+9. 翻卡 / 盖章 / 飞卡等新动效 + fanfare 试听 → 加进 Debug 菜单预览（沿用标准）。
 
-## Acceptance Criteria
+## 边界 / 非目标
 
-- [ ] TBD
-
-## Notes
-
-- Keep `prd.md` focused on requirements, constraints, and acceptance criteria.
-- Lightweight tasks can remain PRD-only.
-- For complex tasks, add `design.md` for technical design and `implement.md` for execution planning before `task.py start`.
+- **不碰 detect / beat / 目标判官 / 生词判官**——复习是独立的 prompt + endpoint + service。
+- 复习流是**独立浮层**，不进对话历史、不污染 messages。
+- SRS 调度参数（间隔/冷却/K）不改，只复用现有 `mark_reviewed` / `srs.apply_to_row`。
+- 不做复习历史/统计留存（本期只到"刷完这批 + 庆祝"）。
+- 依赖 A（生词自动判定）已合入（同属 M4.7 二期，但功能独立，无代码强耦合）。

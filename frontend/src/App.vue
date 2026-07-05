@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 根组件：只做「布局 + 状态编排」，UI 细节都拆进了 components/。
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { fetchMyErrors } from '@/api/errorApi'
 import { listVocab } from '@/api/vocabApi'
 import BaseButton from '@/components/base/BaseButton.vue'
@@ -15,16 +15,18 @@ import ScriptCelebration from '@/components/script/ScriptCelebration.vue'
 import ScriptClearedCard from '@/components/script/ScriptClearedCard.vue'
 import Confetti from '@/components/effects/Confetti.vue'
 import DebugMenu from '@/components/debug/DebugMenu.vue'
+import ReviewDialog from '@/components/review/ReviewDialog.vue'
 import StageView from '@/components/stage/StageView.vue'
 import VocabPanel from '@/components/vocab/VocabPanel.vue'
 import { useAssess } from '@/composables/useAssess'
 import { useChat } from '@/composables/useChat'
+import { useReview } from '@/composables/useReview'
 import { useScripts } from '@/composables/useScripts'
 import { deleteScript, fetchCompletions, saveScript } from '@/api/scriptApi'
 import { debugEnabled } from '@/lib/debug'
 import { dispGoals, dispTitle } from '@/lib/scriptDisplay'
 import { t } from '@/lib/i18n'
-import { ding, fanfare, page, paper } from '@/lib/sfx'
+import { ding, fanfare, page, paper, stamp } from '@/lib/sfx'
 import type { CharaState } from '@/characters'
 import type { ChatMessage, ErrorRecord, Script, StoredErrorOut, VocabOut } from '@/types'
 
@@ -56,6 +58,19 @@ const { scripts, loading: scriptsLoading, error: scriptsError, load, reload } = 
 const { wire: wireAssess, start: startAssess } = useAssess()
 wireAssess(setHskLevel)
 
+// M4.7 二期 B：翻卡复习。open 打开浮层（内部会 loadSummary）；summary 供顶栏「复习」到期徽章。
+// 复习浮层关闭后（active true→false）刷新一次徽章（刚练过的项 next_review_at 后推、到期数会变）。
+const {
+  open: openReview,
+  summary: reviewSummary,
+  active: reviewActive,
+  loadSummary: loadReviewSummary,
+  loadDebugDeck: loadReviewDebugDeck,
+} = useReview()
+watch(reviewActive, (on, was) => {
+  if (was && !on) loadReviewSummary()
+})
+
 // onboarding 邀请显隐：还没设过档位就邀请测一测（不再要求先聊够几句）；
 // 点开诊断或手动撤下后不再出现。设了档位（含诊断采纳后）自然消失。
 const assessInviteDismissed = ref(false)
@@ -67,6 +82,7 @@ const showAssessInvite = computed(
 onMounted(() => {
   load()
   loadCompletions()
+  loadReviewSummary() // 复习到期徽章
 })
 
 // 自动朗读的触发点（原来是这里的一个 watch(isLoading)）已迁进 useChat 的 runStream
@@ -207,6 +223,12 @@ function onDebugAction(id: string) {
     case 'sfx-paper':
       paper()
       break
+    case 'sfx-stamp':
+      stamp()
+      break
+    case 'review-preview':
+      loadReviewDebugDeck()
+      break
     case 'sfx-page':
       page()
       break
@@ -303,10 +325,12 @@ async function loadVocab() {
         :active-script="activeScript"
         :loading="isLoading"
         :hsk-level="hskLevel"
+        :review-due="reviewSummary?.total ?? 0"
         @open-picker="openPicker"
         @exit-script="onExit"
         @open-weakness="openWeakness"
         @open-vocab="openVocab"
+        @open-review="openReview"
         @update-hsk="setHskLevel"
       />
 
@@ -394,6 +418,9 @@ async function loadVocab() {
     <!-- 水平测评浮层（M5 Part C）：小梅自适应诊断问答；靠 useAssess.active 自控显隐，
          浮在最上层（z-50），与三面板/对话并存，全程不进对话历史。 -->
     <AssessDialog />
+
+    <!-- 翻卡复习浮层（M4.7 二期 B）：靠 useReview.active 自控显隐，全程不进对话历史。 -->
+    <ReviewDialog />
 
     <!-- 脚本通关庆祝浮层：全目标达成时（celebration 置位）全屏强正反馈；「继续」进已通关态。 -->
     <ScriptCelebration

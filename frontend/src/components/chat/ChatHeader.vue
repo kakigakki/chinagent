@@ -12,12 +12,14 @@ defineProps<{
   activeScript?: Script // 有值 = 场景模式（按钮切成「退出场景」；横幅本体在舞台上）
   loading?: boolean
   hskLevel?: number | null // 用户自报 HSK 档位；null = 未设置
+  reviewDue?: number // 到期复习数（>0 时「复习」入口带小徽章）
 }>()
 const emit = defineEmits<{
   openPicker: []
   exitScript: []
   openWeakness: []
   openVocab: []
+  openReview: []
   updateHsk: [level: number | null]
 }>()
 
@@ -92,6 +94,10 @@ function actFromMenu(fn: () => void) {
         <SettingsRows />
       </div>
 
+      <BaseButton variant="ghost" size="sm" :disabled="loading" @click="emit('openReview')">
+        {{ t('review.entry') }}
+        <span v-if="reviewDue" class="rv-badge ml-1 rounded-full px-1.5 text-[0.62rem]">{{ reviewDue }}</span>
+      </BaseButton>
       <BaseButton variant="ghost" size="sm" :disabled="loading" @click="emit('openWeakness')">
         {{ t('header.weakness') }}
       </BaseButton>
@@ -138,6 +144,9 @@ function actFromMenu(fn: () => void) {
           />
         </div>
 
+        <button class="menu-item" @click="actFromMenu(() => emit('openReview'))">
+          {{ t('review.entry') }}<span v-if="reviewDue" class="rv-badge ml-1 rounded-full px-1.5 text-[0.62rem]">{{ reviewDue }}</span>
+        </button>
         <button class="menu-item" @click="actFromMenu(() => emit('openWeakness'))">{{ t('header.weakness') }}</button>
         <button class="menu-item" @click="actFromMenu(() => emit('openVocab'))">{{ t('header.vocab') }}</button>
         <button
@@ -160,6 +169,12 @@ function actFromMenu(fn: () => void) {
 </template>
 
 <style scoped>
+/* 复习到期徽章：砖红实底白字小圆点（派生色/组合留 CSS，结构原子化） */
+.rv-badge {
+  background: var(--brick);
+  color: var(--paper-lite);
+}
+
 /* ⚙/☰ 触发按钮：ghost 风——无底无边，hover 一层淡墨、按下 squish。
    （transparent/hover 的 color-mix/active 组合态原子类表达不清爽，留 CSS） */
 .menu-btn {

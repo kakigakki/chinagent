@@ -221,6 +221,40 @@ function synthPage() {
   src.stop(t + dur)
 }
 
+/** 盖章「啪」（复习答对）：一记短促的低频「咚」+ 一层噪声「拍」，像印章砸到纸上。 */
+function synthStamp() {
+  const c = ensure()
+  if (!c || !master) return
+  const t = c.currentTime
+  // 低频「咚」：正弦 180→90Hz 极快下滑，60ms 收——印章落纸的实心撞击。
+  const osc = c.createOscillator()
+  osc.type = 'sine'
+  osc.frequency.setValueAtTime(180, t)
+  osc.frequency.exponentialRampToValueAtTime(90, t + 0.06)
+  const g1 = c.createGain()
+  g1.gain.setValueAtTime(0.9, t)
+  g1.gain.exponentialRampToValueAtTime(0.0001, t + 0.08)
+  osc.connect(g1).connect(master)
+  osc.start(t)
+  osc.stop(t + 0.1)
+  // 一层极短噪声「拍」：过低通，给撞击加点"纸屑"质感。
+  const dur = 0.04
+  const buffer = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  const noise = c.createBufferSource()
+  noise.buffer = buffer
+  const lp = c.createBiquadFilter()
+  lp.type = 'lowpass'
+  lp.frequency.value = 1800
+  const g2 = c.createGain()
+  g2.gain.setValueAtTime(0.5, t)
+  g2.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+  noise.connect(lp).connect(g2).connect(master)
+  noise.start(t)
+  noise.stop(t + dur + 0.02)
+}
+
 // ── 公开分发器：文件优先、合成兜底 ────────────────────────────────────
 // 放了 assets/sfx/<name>.{mp3,ogg,wav} → 播文件；没放 → 回退上面的合成实现。
 // 调用方（ErrorCardList / useChat / DebugMenu）只认这 5 个名字，无需关心走文件还是合成。
@@ -238,4 +272,7 @@ export function fanfare() {
 }
 export function page() {
   if (!playFile('page')) synthPage()
+}
+export function stamp() {
+  if (!playFile('stamp')) synthStamp()
 }

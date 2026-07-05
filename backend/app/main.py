@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.db import init_db
 from app.llm import flush
-from app.routers import assess, chat, errors, scripts, speech, translate, vocab
+from app.routers import assess, chat, errors, review, scripts, speech, translate, vocab
 
 
 # lifespan：FastAPI 管理「启动 / 关闭」生命周期的现代写法（取代旧的 @app.on_event）。
@@ -50,3 +50,4 @@ app.include_router(speech.router)  # M3.5：/tts + /pinyin
 app.include_router(vocab.router)  # M4.5：生词本 /vocab
 app.include_router(translate.router)  # M4.6：翻译辅助 /segment /define /translate
 app.include_router(assess.router)  # M5 Part C：自适应诊断问答 /assess/turn
+app.include_router(review.router)  # M4.7 二期 B：翻卡复习 /review/summary /start /grade

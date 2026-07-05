@@ -84,6 +84,36 @@ export interface VocabCandidate {
   reason: string // 为什么推荐这个词（日语）
 }
 
+// ── 翻卡复习模式（M4.7 二期 B，对应后端 schemas/review.py）──────────────────
+export type ReviewSize = 'small' | 'medium' | 'large'
+
+// 一张复习卡：弱点或生词。揭示字段按 kind 填（错误卡填 original/correction/…，生词卡填 word/…）。
+export interface ReviewCard {
+  kind: 'error' | 'vocab'
+  ref: string // 错误=dedup_key / 生词=word（判分时回传）
+  question: string // 小梅的题
+  original?: string
+  correction?: string
+  explanation?: string
+  error_type?: string
+  word?: string
+  pinyin?: string
+  meaning_ja?: string
+}
+
+// POST /review/grade 的判分结果。
+export interface GradeResult {
+  correct: boolean
+  feedback: string // 面向用户的日语反馈
+}
+
+// GET /review/summary：到期数（顶栏「复习」徽章用）。
+export interface ReviewSummary {
+  due_errors: number
+  due_vocab: number
+  total: number
+}
+
 // ── 翻译辅助·理解侧（M4.6，对应后端 schemas/translate.py）──────────
 // 分词单元：t = 词（词/标点/外文片段），py = 词级带调拼音（如「银行」→「yín háng」）或 null。
 // py=null 的（标点/外文/空白）不可点、原样输出；有拼音的可点查义 + 套 ruby 注音。
