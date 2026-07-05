@@ -128,6 +128,11 @@ def suggest_vocab(
 
 # 生词自动判定候选上限：把 prompt 长度和成本兜住（一般用户在学的词远少于此）。
 _VOCAB_CHECK_CAP = 30
+# 只judge**最新一轮**：用户最新发言 + 前一条小梅的话（作上下文）。
+# 两个目的：① 每轮 token 恒定、不随对话变长而涨（成本可控）；
+# ② 不重复判定过去轮次——否则整段历史每轮重发，早先用对的词会被反复 mark_reviewed、
+#    一次正确使用被计成很多次、SRS 火箭式冲到 mastered。只看最新一轮 = 一次用对只计一次。
+_VOCAB_CHECK_RECENT = 2
 
 
 @router.post("/vocab/check", response_model=VocabCheckResult)
@@ -138,8 +143,10 @@ def check_vocab(
 ):
     """生词自动判定（M4.7 二期 A）：自由聊天每轮用户发言后前端并排调一次。
 
-    候选 = 该用户**未掌握**（mastery_state ≠ mastered）的生词；判官判「这句里自然且正确用上了
-    哪些」→ 命中的词 mark_reviewed 推进 SRS。无候选则不调 LLM 直接返回空。
+    候选 = 该用户**未掌握**（mastery_state ≠ mastered）的生词；判官判「用户**最新一轮**里自然且
+    正确用上了哪些」→ 命中的词 mark_reviewed 推进 SRS。无候选则不调 LLM 直接返回空。
+
+    **只送最新一轮**给判官（见 _VOCAB_CHECK_RECENT）：既控成本、又杜绝"过去用对的词被反复计数"。
 
     **判定绝不打断对话**：候选查询 / 判官 / 写回任一步抽风都 catch 成空返回（记 warning、不 500）——
     同 /scripts/{id}/progress 的兜底口径。**完全独立于 detect**（另起判官）。
@@ -152,7 +159,9 @@ def check_vocab(
         ][:_VOCAB_CHECK_CAP]
         if not candidates:
             return VocabCheckResult(reviewed=[])  # 没在学的词 → 不调 LLM
-        matched = judge_vocab_usage(req.messages, candidates)
+        # 只取最新一轮（最后 N 条），不喂全历史——控成本 + 防重复标记。
+        recent = req.messages[-_VOCAB_CHECK_RECENT:]
+        matched = judge_vocab_usage(recent, candidates)
         if matched:
             vocab_store.mark_reviewed(session, user_id, matched, datetime.now(UTC))
         return VocabCheckResult(reviewed=matched)
