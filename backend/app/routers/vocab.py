@@ -22,9 +22,12 @@ from app.schemas.vocab import (
     AddVocabRequest,
     SuggestRequest,
     SuggestResponse,
+    VocabCheckRequest,
+    VocabCheckResult,
     VocabOut,
 )
 from app.services import vocab, vocab_store
+from app.services.vocab_judge import judge_vocab_usage
 
 logger = logging.getLogger(__name__)
 
@@ -121,3 +124,38 @@ def suggest_vocab(
     existing = [r.word for r in vocab_store.list_vocab(session, user_id)]
     candidates = vocab.suggest_words(req.count, req.hsk_level, existing)
     return SuggestResponse(candidates=candidates)
+
+
+# 生词自动判定候选上限：把 prompt 长度和成本兜住（一般用户在学的词远少于此）。
+_VOCAB_CHECK_CAP = 30
+
+
+@router.post("/vocab/check", response_model=VocabCheckResult)
+def check_vocab(
+    req: VocabCheckRequest,
+    session: Session = Depends(get_session),
+    user_id: str = Depends(get_user_id),
+):
+    """生词自动判定（M4.7 二期 A）：自由聊天每轮用户发言后前端并排调一次。
+
+    候选 = 该用户**未掌握**（mastery_state ≠ mastered）的生词；判官判「这句里自然且正确用上了
+    哪些」→ 命中的词 mark_reviewed 推进 SRS。无候选则不调 LLM 直接返回空。
+
+    **判定绝不打断对话**：候选查询 / 判官 / 写回任一步抽风都 catch 成空返回（记 warning、不 500）——
+    同 /scripts/{id}/progress 的兜底口径。**完全独立于 detect**（另起判官）。
+    """
+    try:
+        candidates = [
+            r.word
+            for r in vocab_store.list_vocab(session, user_id)
+            if r.mastery_state != "mastered"
+        ][:_VOCAB_CHECK_CAP]
+        if not candidates:
+            return VocabCheckResult(reviewed=[])  # 没在学的词 → 不调 LLM
+        matched = judge_vocab_usage(req.messages, candidates)
+        if matched:
+            vocab_store.mark_reviewed(session, user_id, matched, datetime.now(UTC))
+        return VocabCheckResult(reviewed=matched)
+    except Exception:
+        logger.warning("vocab auto-judge failed (user_id=%s)", user_id, exc_info=True)
+        return VocabCheckResult(reviewed=[])  # 判定是锦上添花，失败静默、不打断对话

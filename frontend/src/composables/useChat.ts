@@ -13,6 +13,7 @@ import { t } from '@/lib/i18n'
 import { streamChat } from '@/api/chatApi'
 import { detectErrors } from '@/api/errorApi'
 import { checkGoals, completeScript } from '@/api/scriptApi'
+import { checkVocabUsage } from '@/api/vocabApi'
 import { useAudio } from '@/composables/useAudio'
 import { getHskLevel, setHskLevel as persistHskLevel } from '@/lib/hskLevel'
 import { autoRead } from '@/lib/prefs'
@@ -204,6 +205,15 @@ export function useChat() {
         .catch(() => {
           /* 判定失败不影响对话，静默忽略 */
         })
+    }
+
+    // M4.7 二期 A：生词自动判定。**仅自由聊天**（生词注入本就只在自由聊天）与 detect 并排跑一个
+    // 独立判官（不碰 detect）：判「这句自然且正确用上了哪些在学生词」→ 命中的词后端自动推进 SRS。
+    // fire-and-forget、静默：推进在后端，前端无需反应（生词面板下次打开自然刷新）。无生词后端 cheap-exit。
+    if (!scriptId.value) {
+      checkVocabUsage(payload).catch(() => {
+        /* 生词判定失败不影响对话，静默忽略 */
+      })
     }
 
     await runStream(payload)

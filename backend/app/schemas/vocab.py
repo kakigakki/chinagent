@@ -20,6 +20,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.chat import Message
+
 # 生词来源三态：clicked（对话点词，M4.6 接线）/ manual（手动）/ suggested（推荐后勾选）。
 VocabSource = Literal["clicked", "manual", "suggested"]
 
@@ -108,3 +110,19 @@ class SuggestResponse(BaseModel):
     """POST /vocab/suggest 的响应：一组候选。**只返回给前端确认，不落库**（用户勾选才加）。"""
 
     candidates: list[VocabCandidate]
+
+
+# ── 生词自动判定（M4.7 二期 A，独立判官，和 detect 解耦）────────────────────
+class VocabCheckRequest(BaseModel):
+    """POST /vocab/check 的请求体：把当前对话历史送去给「生词判官」判定。
+
+    messages 复用 chat 的 Message（role/content），前端自由聊天每轮用户发言后并排调一次。
+    """
+
+    messages: list[Message]
+
+
+class VocabCheckResult(BaseModel):
+    """判官 + 写回的结果：本轮被判「用对」并已推进 SRS 的词（供前端可选刷新；静默也无妨）。"""
+
+    reviewed: list[str]
