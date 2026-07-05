@@ -11,7 +11,7 @@ import { card } from '@/lib/sfx'
 import { t } from '@/lib/i18n'
 import type { ReviewSize } from '@/types'
 
-const { stage, loading, error, index, lastResult, summary, correctCount, current, answered, total, start, next, close } =
+const { stage, loading, error, index, lastResult, lastAnswer, summary, correctCount, current, answered, total, start, next, close } =
   useReview()
 
 const SIZES: { id: ReviewSize; label: string; hint: string }[] = [
@@ -70,9 +70,10 @@ function onNext() {
 
       <CardStack :question="current.question" :stack-depth="stackDepth" :card-key="index" class="font-hand">
         <p class="pr-6">{{ current.question }}</p>
-        <!-- 判分后：正确说法（错）+ 反馈；盖章（对） -->
+        <!-- 判分后：你的答案回显 + 正确说法（错）+ 反馈；盖章（对） -->
         <div v-if="answered" class="mt-3 border-t border-dashed border-[color:color-mix(in_srgb,var(--ink)_20%,transparent)] pt-2">
-          <p v-if="!lastResult?.correct" class="text-[0.85rem]">
+          <p v-if="lastAnswer" class="text-[0.85rem] text-[var(--ink-soft)]">{{ t('common.youSaid') }}{{ lastAnswer }}</p>
+          <p v-if="!lastResult?.correct" class="mt-1 text-[0.85rem]">
             <span class="text-[var(--ink-soft)]">{{ t('review.correctAnswer') }}：</span>
             <b class="text-[var(--matcha)]">{{ revealText }}</b>
             <span v-if="current.kind === 'vocab' && current.meaning_ja" class="text-[var(--ink-soft)]">（{{ current.meaning_ja }}）</span>

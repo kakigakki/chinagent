@@ -13,6 +13,7 @@ export default {
     backendHint: '（サーバーは起動していますか？）',
     countItems: '{n} 件',
     stopRead: '読み上げを止める',
+    youSaid: 'あなた：',
   },
   settings: {
     pinyin: 'ピンイン表示',

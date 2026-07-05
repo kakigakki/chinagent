@@ -20,6 +20,8 @@ const deck = ref<ReviewCard[]>([])
 const index = ref(0)
 // 当前卡的判分结果（null = 还没答）；答完置位，驱动盖章 / 反馈显示。
 const lastResult = ref<GradeResult | null>(null)
+// 用户对当前卡的作答回显（卡上显示「你：…」，答完连同判分一起看，下一张清）。
+const lastAnswer = ref('')
 // 到期数（intro 展示 + 顶栏徽章）。
 const summary = ref<ReviewSummary | null>(null)
 // 本场答对张数（集章数）。
@@ -38,6 +40,7 @@ function reset() {
   deck.value = []
   index.value = 0
   lastResult.value = null
+  lastAnswer.value = ''
   correctCount.value = 0
 }
 
@@ -81,6 +84,7 @@ export function useReview() {
   async function submit(answer: string) {
     const a = answer.trim()
     if (running.value || answered.value || !current.value || !a) return
+    lastAnswer.value = a // 卡上回显「你：a」，和判分一起看
     running.value = true
     error.value = null
     try {
@@ -97,9 +101,10 @@ export function useReview() {
     }
   }
 
-  // 下一张（或收尾）：清当前判分 → 末张则进 done（放通关音效），否则 index++。
+  // 下一张（或收尾）：清当前判分/回显 → 末张则进 done（放通关音效），否则 index++。
   function next() {
     lastResult.value = null
+    lastAnswer.value = ''
     if (index.value + 1 >= deck.value.length) {
       stage.value = 'done'
       fanfare() // 集章完成的胜利音
@@ -114,28 +119,29 @@ export function useReview() {
     reset()
   }
 
-  // Debug：塞一副假牌直接进 quiz（供 Debug 菜单预览翻卡/盖章/飞卡动效，不打后端）。
-  function loadDebugDeck() {
+  // Debug：塞 count 张假牌直接进 quiz（供 Debug 菜单预览不同牌叠厚度/翻卡/盖章/飞卡，不打后端）。
+  function loadDebugDeck(count = 2) {
     reset()
-    deck.value = [
-      {
-        kind: 'error',
-        ref: 'debug-e',
-        question: '（调试）用「了」说一句你昨天做的事吧～',
-        original: '我昨天去公园',
-        correction: '我昨天去了公园',
-        explanation: '（调试）過去の完了は「了」を動詞の後ろに。',
-        error_type: 'grammar',
-      },
-      {
-        kind: 'vocab',
-        ref: '散步',
-        question: '（调试）用「散步」造一个句子吧～',
-        word: '散步',
-        pinyin: 'sàn bù',
-        meaning_ja: '散歩する',
-      },
-    ]
+    deck.value = Array.from({ length: Math.max(1, count) }, (_, i) =>
+      i % 2 === 0
+        ? {
+            kind: 'error' as const,
+            ref: `debug-e${i}`,
+            question: `（调试 ${i + 1}）用「了」说一句你昨天做的事吧～`,
+            original: '我昨天去公园',
+            correction: '我昨天去了公园',
+            explanation: '（调试）過去の完了は「了」を動詞の後ろに。',
+            error_type: 'grammar',
+          }
+        : {
+            kind: 'vocab' as const,
+            ref: `散步${i}`,
+            question: `（调试 ${i + 1}）用「散步」造一个句子吧～`,
+            word: '散步',
+            pinyin: 'sàn bù',
+            meaning_ja: '散歩する',
+          },
+    )
     index.value = 0
     stage.value = 'quiz'
     active.value = true
@@ -150,6 +156,7 @@ export function useReview() {
     deck,
     index,
     lastResult,
+    lastAnswer,
     summary,
     correctCount,
     current,

@@ -26,6 +26,8 @@ const question = ref<string | null>(null)
 const index = ref(0)
 // 定档结果（HSK 档位 + 日语理由）；null = 还没出结果。
 const result = ref<{ hsk_level: number; reason: string } | null>(null)
+// 用户对当前题的作答回显（提交后卡上显示「你：…」，等下一题到来才清）——不然自己发的看不见、很虚。
+const lastAnswer = ref('')
 
 // 把某回合返回落进状态：done → 存 result 并清 question；否则填下一题、index++。
 function applyTurn(turn: Awaited<ReturnType<typeof assessTurn>>) {
@@ -35,6 +37,7 @@ function applyTurn(turn: Awaited<ReturnType<typeof assessTurn>>) {
   } else {
     question.value = turn.question
     index.value += 1
+    lastAnswer.value = '' // 新题到来，清掉上一题的作答回显
   }
 }
 
@@ -51,6 +54,7 @@ export function useAssess() {
     index.value = 0
     result.value = null
     error.value = null
+    lastAnswer.value = ''
     active.value = true
     running.value = true
     try {
@@ -70,6 +74,7 @@ export function useAssess() {
     const a = answer.trim()
     if (!a || question.value === null) return
     qa.value.push({ question: question.value, answer: a })
+    lastAnswer.value = a // 卡上回显「你：a」，直到下一题到来
     running.value = true
     error.value = null
     try {
@@ -111,7 +116,23 @@ export function useAssess() {
     question.value = null
     index.value = 0
     result.value = null
+    lastAnswer.value = ''
   }
 
-  return { active, running, error, qa, question, index, result, wire, start, submit, retry, apply, close }
+  return {
+    active,
+    running,
+    error,
+    qa,
+    question,
+    index,
+    result,
+    lastAnswer,
+    wire,
+    start,
+    submit,
+    retry,
+    apply,
+    close,
+  }
 }

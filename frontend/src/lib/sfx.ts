@@ -280,6 +280,31 @@ function synthCard() {
   src.stop(t + dur + 0.02)
 }
 
+/** 测评定档「叮咚～」：一记温暖的大三度和弦铃(E5+G#5 同响)+ 高八度微光泛音,较长柔和衰减。
+ *  和 fanfare(急促上行琶音、给"通关")区别开——这个是"评定揭晓"的温柔一下。 */
+function synthChime() {
+  const c = ensure()
+  if (!c || !master) return
+  const t = c.currentTime
+  // 和弦：E5 + G#5(大三度) 同时响,柔和;再叠一层高八度 E6 很轻的"微光"。
+  for (const [freq, vol, dur] of [
+    [659.25, 0.42, 1.1], // E5
+    [830.61, 0.36, 1.1], // G#5（大三度，明亮温暖）
+    [1318.51, 0.1, 0.9], // E6 微光泛音
+  ] as const) {
+    const osc = c.createOscillator()
+    osc.type = 'sine'
+    osc.frequency.value = freq
+    const gain = c.createGain()
+    gain.gain.setValueAtTime(0.0001, t)
+    gain.gain.exponentialRampToValueAtTime(vol, t + 0.02) // 柔起（非敲击）
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur) // 长而柔的余韵
+    osc.connect(gain).connect(master)
+    osc.start(t)
+    osc.stop(t + dur + 0.02)
+  }
+}
+
 // ── 公开分发器：文件优先、合成兜底 ────────────────────────────────────
 // 放了 assets/sfx/<name>.{mp3,ogg,wav} → 播文件；没放 → 回退上面的合成实现。
 // 调用方（ErrorCardList / useChat / DebugMenu）只认这 5 个名字，无需关心走文件还是合成。
@@ -303,4 +328,7 @@ export function stamp() {
 }
 export function card() {
   if (!playFile('card')) synthCard()
+}
+export function chime() {
+  if (!playFile('chime')) synthChime()
 }

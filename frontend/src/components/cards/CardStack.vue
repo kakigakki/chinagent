@@ -39,13 +39,16 @@ function toggleSpeak() {
   else speak(props.question)
 }
 
-// 换卡：停掉上一条 TTS；若「自动朗读」开着，读新题。切 cardKey 即新卡。
+// 换卡（含**首题**）：停掉上一条 TTS；若「自动朗读」开着，读题。
+// immediate:true 是关键——watch 默认只在 cardKey **变化**时触发，首张卡(初始)不算变化、
+// 会漏掉自动朗读（实测"第一题不读、第二题才读"就是这个）；immediate 让首张也读。
 watch(
   () => props.cardKey,
   () => {
     stop()
     if (autoRead.value && props.question) speak(props.question)
   },
+  { immediate: true },
 )
 onUnmounted(stop)
 </script>

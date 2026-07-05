@@ -26,7 +26,7 @@ import { deleteScript, fetchCompletions, saveScript } from '@/api/scriptApi'
 import { debugEnabled } from '@/lib/debug'
 import { dispGoals, dispTitle } from '@/lib/scriptDisplay'
 import { t } from '@/lib/i18n'
-import { card, ding, fanfare, page, paper, stamp } from '@/lib/sfx'
+import { card, chime, ding, fanfare, page, paper, stamp } from '@/lib/sfx'
 import type { CharaState } from '@/characters'
 import type { ChatMessage, ErrorRecord, Script, StoredErrorOut, VocabOut } from '@/types'
 
@@ -58,9 +58,7 @@ const {
   wire: wireAssess,
   start: startAssess,
   active: assessActive,
-  running: assessRunning,
   question: assessQuestion,
-  result: assessResult,
   submit: assessSubmit,
   close: assessClose,
 } = useAssess()
@@ -73,8 +71,6 @@ const {
   summary: reviewSummary,
   active: reviewActive,
   stage: reviewStage,
-  running: reviewRunning,
-  answered: reviewAnswered,
   submit: reviewSubmit,
   close: reviewClose,
   loadSummary: loadReviewSummary,
@@ -168,11 +164,13 @@ function onComposerSend() {
     send() // 自由聊天：send 自己读 input.value 并清空
   }
 }
-// 何时禁用输入：浏览面板开(不作答) / 测评在转圈·出结果·还没拿到题 / 复习在转圈·已答·不在答题阶段 / 对话的已通关态。
+// 何时禁用输入。**答题全程保持启用**（不因提交/判分中途禁用）——否则 textarea 一 disable 就失焦，
+// 和自由对话"发完不 blur、可连着打"的手感不一致。防重复提交交给 submit 内部的 running/answered 守卫。
+// 只在真正"无题可答"时禁用：浏览面板 / 测评没题(加载首题·出结果) / 复习非答题阶段(intro·done) / 已通关态。
 const inputDisabled = computed(() => {
   if (pickerOpen.value || weaknessOpen.value || vocabOpen.value) return true
-  if (assessActive.value) return assessRunning.value || !!assessResult.value || !assessQuestion.value
-  if (reviewActive.value) return reviewRunning.value || reviewAnswered.value || reviewStage.value !== 'quiz'
+  if (assessActive.value) return !assessQuestion.value
+  if (reviewActive.value) return reviewStage.value !== 'quiz'
   return cleared.value
 })
 const inputPlaceholder = computed(() => {
@@ -294,8 +292,17 @@ function onDebugAction(id: string) {
     case 'sfx-card':
       card()
       break
-    case 'review-preview':
-      loadReviewDebugDeck()
+    case 'sfx-chime':
+      chime()
+      break
+    case 'review-preview-2':
+      loadReviewDebugDeck(2)
+      break
+    case 'review-preview-5':
+      loadReviewDebugDeck(5)
+      break
+    case 'review-preview-10':
+      loadReviewDebugDeck(10)
       break
     case 'sfx-page':
       page()

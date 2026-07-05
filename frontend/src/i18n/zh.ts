@@ -14,6 +14,7 @@ export default {
     backendHint: '（后端起了吗？）',
     countItems: '{n} 个',
     stopRead: '停止朗读',
+    youSaid: '你：',
   },
   settings: {
     pinyin: '拼音标注',
